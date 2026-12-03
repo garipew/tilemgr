@@ -6,14 +6,6 @@ html, body{
 	overflow: hidden;
 }
 
-header, footer {
-	background: var(--fg);
-}
-
-header {
-	padding: 10px 0px;
-}
-
 main {
 	flex: 1;
 	background: var(--bg);
@@ -48,18 +40,4 @@ canvas {
 	flex: 1;
 	width: 100%;
 	image-rendering: crisp-edges;
-}
-
-#label {
-	background: var(--primary);
-	padding: 5px 12px;
-	font-weight: 600;
-}
-
-footer {
-	padding: 10px;
-}
-
-.links {
-	text-align: center;
 }
