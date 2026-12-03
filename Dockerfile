@@ -6,7 +6,7 @@ COPY . .
 RUN dotnet restore
 
 # Install dotnet-ef
-RUN dotnet tool install --global dotnet-ef
+RUN dotnet tool install --global dotnet-ef --version 9.*
 ENV PATH="$PATH:/root/.dotnet/tools"
 
 EXPOSE 5273
