@@ -8,38 +8,38 @@ class Canvas {
 	cols;
 	rows;
 	map;
-	view;
+	cam;
 
 	constructor(ctx) {
 		this.ctx = ctx;
 	}
 
 	scroll_vertical(value) {
-		this.view.y += value;
-		const max = Math.max(0, this.rows - this.view.rows);
-		this.view.y = Math.min(Math.max(this.view.y, 0), max);
+		this.cam.y += value;
+		const max = Math.max(0, this.rows - this.cam.rows);
+		this.cam.y = Math.min(Math.max(this.cam.y, 0), max);
 		this.clear();
 		this.draw();
 	}
 
 	scroll_horizontal(value) {
-		this.view.x += value;
-		const max = Math.max(0, this.cols - this.view.cols);
-		this.view.x = Math.min(Math.max(this.view.x, 0), max);
+		this.cam.x += value;
+		const max = Math.max(0, this.cols - this.cam.cols);
+		this.cam.x = Math.min(Math.max(this.cam.x, 0), max);
 		this.clear();
 		this.draw();
 	}
 
 	zoom(ratio) {
-		this.view.zoom(ratio);
-		if(this.view.cols > this.cols) {
-			this.view.cols = this.cols;
+		this.cam.zoom(ratio);
+		if(this.cam.cols > this.cols) {
+			this.cam.cols = this.cols;
 		}
-		if(this.view.rows > this.rows) {
-			this.view.rows = this.rows;
+		if(this.cam.rows > this.rows) {
+			this.cam.rows = this.rows;
 		}
-		this.ctx.canvas.width = Canvas.wid * this.view.cols;
-		this.ctx.canvas.height = Canvas.hei * this.view.rows;
+		this.ctx.canvas.width = Canvas.wid * this.cam.cols;
+		this.ctx.canvas.height = Canvas.hei * this.cam.rows;
 		this.clear();
 		this.draw();
 	}
@@ -51,12 +51,12 @@ class Canvas {
 		Canvas.wid = canvas.TileWid;
 		Canvas.hei = canvas.TileHei;
 
-		this.view = new Viewport(Math.min(this.cols, 20), Math.min(this.rows, 20));
+		this.cam = new Camera(Math.min(this.cols, 20), Math.min(this.rows, 20));
 
 		this.map = decompressed;
 
-		this.ctx.canvas.width = Canvas.wid * this.view.cols;
-		this.ctx.canvas.height = Canvas.hei * this.view.rows;
+		this.ctx.canvas.width = Canvas.wid * this.cam.cols;
+		this.ctx.canvas.height = Canvas.hei * this.cam.rows;
 	}
 
 	static load_atlas(msg) {
@@ -89,14 +89,14 @@ class Canvas {
 		if(this.map == null) {
 			return;
 		}
-		const start_row = Math.floor(this.view.y);
-		const end_row = Math.min(Math.ceil(this.view.y + this.view.rows), this.rows);
-		const start_col = Math.floor(this.view.x);
-		const end_col = Math.min(Math.ceil(this.view.x + this.view.cols), this.cols);
+		const start_row = Math.floor(this.cam.y);
+		const end_row = Math.min(Math.ceil(this.cam.y + this.cam.rows), this.rows);
+		const start_col = Math.floor(this.cam.x);
+		const end_col = Math.min(Math.ceil(this.cam.x + this.cam.cols), this.cols);
 		for(let i = start_row; i < end_row; i++) {
-			const y_pos = (i - this.view.y) * Canvas.hei;
+			const y_pos = (i - this.cam.y) * Canvas.hei;
 			for(let j = start_col; j < end_col; j++) {
-				const x_pos = (j - this.view.x) * Canvas.wid;
+				const x_pos = (j - this.cam.x) * Canvas.wid;
 				const tile = this.map[i][j];
 				if(tile == null || tile == 0 || tile > Canvas.frames.length) {
 					continue;
@@ -112,12 +112,12 @@ class Canvas {
 
 	get_tile_pos(screen_x, screen_y) {
 		const rect = this.ctx.canvas.getBoundingClientRect();
-		const tileW = rect.width / this.view.cols;
-		const tileH = rect.height / this.view.rows;
+		const tileW = rect.width / this.cam.cols;
+		const tileH = rect.height / this.cam.rows;
 
 		return {
-			x: Math.floor(((screen_x - rect.left) / tileW) + this.view.x),
-			y: Math.floor(((screen_y - rect.top) / tileH) + this.view.y)
+			x: Math.floor(((screen_x - rect.left) / tileW) + this.cam.x),
+			y: Math.floor(((screen_y - rect.top) / tileH) + this.cam.y)
 		}
 	}
 }

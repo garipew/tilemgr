@@ -39,20 +39,20 @@ viewport.addEventListener("mousemove", (e) => {
 	if(scroll) {
 		const mouse_pos = tilemap_canvas.get_tile_pos(e.clientX, e.clientY);
 
-		tilemap_canvas.view.x -= mouse_pos.x - mouse.grab.x;
+		tilemap_canvas.cam.x -= mouse_pos.x - mouse.grab.x;
 
-		if(tilemap_canvas.view.x < 0) {
-			tilemap_canvas.view.x = 0;
-		} else if(tilemap_canvas.view.x >= tilemap_canvas.cols) {
-			tilemap_canvas.view.x = tilemap_canvas.view.cols - 1;
+		if(tilemap_canvas.cam.x < 0) {
+			tilemap_canvas.cam.x = 0;
+		} else if(tilemap_canvas.cam.x >= tilemap_canvas.cols) {
+			tilemap_canvas.cam.x = tilemap_canvas.cam.cols - 1;
 		}
 
-		tilemap_canvas.view.y -= mouse_pos.y - mouse.grab.y;
+		tilemap_canvas.cam.y -= mouse_pos.y - mouse.grab.y;
 
-		if(tilemap_canvas.view.y < 0) {
-			tilemap_canvas.view.y = 0;
-		} else if(tilemap_canvas.view.y >= tilemap_canvas.rows) {
-			tilemap_canvas.view.y = tilemap_canvas.view.rows - 1;
+		if(tilemap_canvas.cam.y < 0) {
+			tilemap_canvas.cam.y = 0;
+		} else if(tilemap_canvas.cam.y >= tilemap_canvas.rows) {
+			tilemap_canvas.cam.y = tilemap_canvas.cam.rows - 1;
 		}
 		tilemap_canvas.clear();
 		tilemap_canvas.draw();
@@ -76,7 +76,7 @@ viewport.addEventListener("wheel", (e) => {
 palette.addEventListener("mousedown", (e) => {
 	const tile = palette_canvas.get_tile_pos(e.clientX, e.clientY);
 
-	const idx = tile.x + tile.y * palette_canvas.view.cols;
+	const idx = tile.x + tile.y * palette_canvas.cam.cols;
 	if(e.button === 0) {
 		if(idx < 0 || idx >= Canvas.frames.length) {
 			return;

@@ -1,4 +1,4 @@
-class Viewport {
+class Camera {
 	static MIN_COLS = 5;
 	static MIN_ROWS = 5;
 	cols;
@@ -16,12 +16,12 @@ class Viewport {
 
 	zoom(ratio) {
 		this.cols += ratio;
-		if(this.cols < Viewport.MIN_COLS) {
-			this.cols = Viewport.MIN_COLS;
+		if(this.cols < Camera.MIN_COLS) {
+			this.cols = Camera.MIN_COLS;
 		}
 		this.rows += ratio;
-		if(this.rows < Viewport.MIN_ROWS) {
-			this.rows = Viewport.MIN_ROWS;
+		if(this.rows < Camera.MIN_ROWS) {
+			this.rows = Camera.MIN_ROWS;
 		}
 	}
 }
