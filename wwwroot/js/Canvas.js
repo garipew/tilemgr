@@ -16,24 +16,16 @@ class Canvas {
 
 	scroll_vertical(value) {
 		this.view.y += value;
-		if(this.view.y < 0) {
-			this.view.y = 0;
-		}
-		if(this.view.y + this.view.rows > this.rows) {
-			this.view.y = this.rows - this.view.rows;
-		}
+		const max = Math.max(0, this.rows - this.view.rows);
+		this.view.y = Math.min(Math.max(this.view.y, 0), max);
 		this.clear();
 		this.draw();
 	}
 
 	scroll_horizontal(value) {
 		this.view.x += value;
-		if(this.view.x < 0) {
-			this.view.x = 0;
-		}
-		if(this.view.x + this.view.cols > this.cols) {
-			this.view.x = this.cols - this.view.cols;
-		}
+		const max = Math.max(0, this.cols - this.view.cols);
+		this.view.x = Math.min(Math.max(this.view.x, 0), max);
 		this.clear();
 		this.draw();
 	}
@@ -106,7 +98,7 @@ class Canvas {
 			for(let j = start_col; j < end_col; j++) {
 				const x_pos = (j - this.view.x) * Canvas.wid;
 				const tile = this.map[i][j];
-				if(tile == 0 || tile > Canvas.frames.length) {
+				if(tile == null || tile == 0 || tile > Canvas.frames.length) {
 					continue;
 				}
 				this.ctx.drawImage(
