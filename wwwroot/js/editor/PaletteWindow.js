@@ -4,6 +4,7 @@ class PaletteWindow extends Canvas{
 	static MIN_HEIGHT = 160;
 	static CORNERS = ["nw", "ne", "sw", "se"];
 	static TILE_SIZE = 64;
+	static SELECTION = cssColor("--selection");
 	tile_selected;
 	frame_count;
 	observer;
@@ -166,7 +167,7 @@ class PaletteWindow extends Canvas{
 		}
 		const x_pos = (selected.x - this.cam.x) * Canvas.wid;
 
-		this.ctx.strokeStyle = "#ff0000";
+		this.ctx.strokeStyle = PaletteWindow.SELECTION;
 		this.ctx.strokeRect(x_pos, y_pos, Canvas.wid, Canvas.hei);
 	}
 

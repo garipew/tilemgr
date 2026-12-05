@@ -17,8 +17,8 @@ html, body{
 	align-items: center;
 	gap: 12px;
 	padding: 8px 12px;
-	background: var(--fg);
-	border-bottom: 1px solid var(--primary);
+	background: var(--surface);
+	border-bottom: 1px solid var(--border);
 	min-width: 0;
 	transform: translateY(-100%);
 	opacity: 0;
@@ -74,7 +74,7 @@ main {
 }
 
 #viewport {
-	border: 1px solid var(--secondary);
+	border: 1px solid var(--accent);
 }
 
 #sidebar {
@@ -86,7 +86,7 @@ main {
 	min-height: 0;
 	display: flex;
 	flex-direction: column;
-	background: var(--fg);
+	background: var(--surface);
 	overflow: hidden;
 }
 
@@ -94,7 +94,7 @@ main {
 	width: 6px;
 	flex: 0 0 6px;
 	cursor: col-resize;
-	background: var(--primary);
+	background: var(--border);
 	border-left: 1px solid var(--bg);
 	border-right: 1px solid var(--bg);
 	box-sizing: border-box;
@@ -102,7 +102,7 @@ main {
 
 #splitter:hover,
 #splitter.dragging {
-	background: var(--secondary);
+	background: var(--accent);
 }
 
 #palette-container {

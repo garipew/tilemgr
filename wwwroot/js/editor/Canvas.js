@@ -1,5 +1,9 @@
+function cssColor(name) {
+	return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
 class Canvas {
-	static BACKGROUND = "#101010";
+	static BACKGROUND = cssColor("--canvas-bg");
 	static atlas = new Image();
 	static frames = null;
 	static wid;
