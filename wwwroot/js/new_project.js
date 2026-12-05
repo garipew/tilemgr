@@ -3,24 +3,18 @@ const PACKS = {
 		image: "/tilesets/meadow.png",
 		tileWid: 16,
 		tileHei: 16,
-		wid: 10,
-		hei: 10,
 		name: "Meadow",
 	},
 	dungeon: {
 		image: "/tilesets/dungeon.png",
 		tileWid: 16,
 		tileHei: 16,
-		wid: 10,
-		hei: 10,
 		name: "Dungeon",
 	},
 	space: {
 		image: "/tilesets/space.png",
 		tileWid: 16,
 		tileHei: 16,
-		wid: 12,
-		hei: 10,
 		name: "Space Station",
 	},
 };
@@ -108,8 +102,6 @@ async function createProject(event) {
 			data.append("image", new File([blob], `${starter}.png`, { type: "image/png" }));
 			data.set("t_wid", String(pack.tileWid));
 			data.set("t_hei", String(pack.tileHei));
-			data.set("wid", String(pack.wid));
-			data.set("hei", String(pack.hei));
 		}
 
 		const response = await fetch(form.action, {
