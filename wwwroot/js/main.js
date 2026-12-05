@@ -177,13 +177,3 @@ async function load_project_title() {
 }
 
 load_project_title();
-
-const topbar = document.getElementById("topbar");
-
-window.addEventListener("mousemove", (e) => {
-	topbar.classList.toggle("visible", e.clientY <= topbar.offsetHeight);
-});
-
-document.addEventListener("mouseleave", () => {
-	topbar.classList.remove("visible");
-});

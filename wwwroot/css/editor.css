@@ -7,17 +7,7 @@ html, body{
 }
 
 #topbar {
-	transform: translateY(-100%);
-	opacity: 0;
-	pointer-events: none;
-	transition: transform .2s ease, opacity .2s ease;
-}
-
-#topbar.visible,
-#topbar:focus-within {
-	transform: translateY(0);
-	opacity: 1;
-	pointer-events: auto;
+	position: static;
 }
 
 main {
