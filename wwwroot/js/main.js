@@ -152,3 +152,38 @@ window.addEventListener("blur", () => {
 	document.body.style.cursor = "";
 	document.body.style.userSelect = "";
 });
+
+async function load_project_title() {
+	const title = document.getElementById("project-title");
+	try {
+		const response = await fetch("/projects/list");
+		if(!response.ok) {
+			throw new Error(`HTTP error! status: ${response.status}`);
+		}
+
+		const list = await response.json();
+		const current = location.pathname.replace(/\/$/, "");
+		const project = list.find((p) => p.path === current);
+
+		if(project) {
+			title.textContent = project.name;
+			document.title = `${project.name} - Tilemap Editor`;
+		} else {
+			title.textContent = "Untitled Project";
+		}
+	} catch {
+		title.textContent = "Untitled Project";
+	}
+}
+
+load_project_title();
+
+const topbar = document.getElementById("topbar");
+
+window.addEventListener("mousemove", (e) => {
+	topbar.classList.toggle("visible", e.clientY <= topbar.offsetHeight);
+});
+
+document.addEventListener("mouseleave", () => {
+	topbar.classList.remove("visible");
+});
