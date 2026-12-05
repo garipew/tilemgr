@@ -96,3 +96,59 @@ palette.addEventListener("wheel", (e) => {
 Connection.ws.addEventListener("message", (event) => {
 	Parser.parse(event.data);
 })
+
+const splitter = document.getElementById("splitter");
+const sidebar = document.getElementById("sidebar");
+const main = document.querySelector("main");
+
+let sidebar_drag = null;
+
+splitter.addEventListener("mousedown", (e) => {
+	if(e.button !== 0) {
+		return;
+	}
+	e.preventDefault();
+	sidebar_drag = {
+		start_x: e.clientX,
+		start_width: sidebar.getBoundingClientRect().width
+	};
+	splitter.classList.add("dragging");
+	document.body.style.cursor = "col-resize";
+	document.body.style.userSelect = "none";
+});
+
+window.addEventListener("mousemove", (e) => {
+	if(sidebar_drag == null) {
+		return;
+	}
+
+	const min_sidebar = 160;
+	const min_canvas = 200;
+	const max_sidebar = main.clientWidth - splitter.getBoundingClientRect().width - min_canvas;
+	const next_width = Math.min(
+		Math.max(sidebar_drag.start_width + (e.clientX - sidebar_drag.start_x), min_sidebar),
+		Math.max(min_sidebar, max_sidebar)
+	);
+
+	sidebar.style.width = `${next_width}px`;
+});
+
+window.addEventListener("mouseup", () => {
+	if(sidebar_drag == null) {
+		return;
+	}
+	sidebar_drag = null;
+	splitter.classList.remove("dragging");
+	document.body.style.cursor = "";
+	document.body.style.userSelect = "";
+});
+
+window.addEventListener("blur", () => {
+	if(sidebar_drag == null) {
+		return;
+	}
+	sidebar_drag = null;
+	splitter.classList.remove("dragging");
+	document.body.style.cursor = "";
+	document.body.style.userSelect = "";
+});
