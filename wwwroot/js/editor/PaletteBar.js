@@ -1,10 +1,20 @@
-class Sidebar {
+class PaletteBar extends Canvas{
 	static DRAG_BUTTON = 1;
 	static MIN_WIDTH = 160;
 	static MIN_HEIGHT = 160;
 	static CORNERS = ["nw", "ne", "sw", "se"];
+	static TILE_SIZE = 64;
+	tile_selected;
+	frame_count;
+	observer;
 
-	constructor(element, bounds) {
+	constructor(ctx, element, bounds) {
+		super(ctx);
+		this.tile_selected = 1;
+		this.frame_count = 0;
+
+		this.observer = new ResizeObserver(() => this.reflow());
+		this.observer.observe(ctx.canvas.parentElement);
 		this.element = element;
 		this.bounds = bounds;
 		this.dragging = false;
@@ -13,12 +23,12 @@ class Sidebar {
 
 		element.addEventListener("mousedown", (e) => this.start_drag(e));
 		element.addEventListener("auxclick", (e) => {
-			if(e.button === Sidebar.DRAG_BUTTON) {
+			if(e.button === PaletteBar.DRAG_BUTTON) {
 				e.preventDefault();
 			}
 		});
 
-		for(const corner of Sidebar.CORNERS) {
+		for(const corner of PaletteBar.CORNERS) {
 			const handle = document.createElement("div");
 			handle.className = `resize-handle ${corner}`;
 			handle.addEventListener("mousedown", (e) => this.start_resize(e, corner));
@@ -46,7 +56,7 @@ class Sidebar {
 	}
 
 	start_drag(e) {
-		if(e.button !== Sidebar.DRAG_BUTTON) {
+		if(e.button !== PaletteBar.DRAG_BUTTON) {
 			return;
 		}
 		e.preventDefault();
@@ -109,8 +119,8 @@ class Sidebar {
 		const bounds = this.bounds.getBoundingClientRect();
 		const dx = e.clientX - state.pointer_x;
 		const dy = e.clientY - state.pointer_y;
-		const min_width = Math.min(Sidebar.MIN_WIDTH, bounds.width);
-		const min_height = Math.min(Sidebar.MIN_HEIGHT, bounds.height);
+		const min_width = Math.min(PaletteBar.MIN_WIDTH, bounds.width);
+		const min_height = Math.min(PaletteBar.MIN_HEIGHT, bounds.height);
 
 		let left = state.left;
 		let top = state.top;
@@ -139,5 +149,77 @@ class Sidebar {
 		this.dragging = false;
 		this.resizing = null;
 		this.element.classList.remove("dragging", "resizing");
+	}
+	
+	draw() {
+		super.draw();
+
+		const selected = {
+			x: (this.tile_selected - 1) % this.cols,
+			y: Math.floor((this.tile_selected - 1) / this.cols)
+		};
+		const y_pos = (selected.y - this.cam.y) * Canvas.hei;
+		const start_row = Math.floor(this.cam.y);
+		const end_row = Math.min(Math.ceil(this.cam.y + this.cam.rows), this.rows);
+		if(selected.y < start_row || selected.y > end_row) {
+			return;
+		}
+		const x_pos = (selected.x - this.cam.x) * Canvas.wid;
+
+		this.ctx.strokeStyle = "#ff0000";
+		this.ctx.strokeRect(x_pos, y_pos, Canvas.wid, Canvas.hei);
+	}
+
+	gen_selectormap(count) {
+		this.frame_count = count;
+		this.reflow();
+	}
+
+	reflow() {
+		if(this.frame_count <= 0 || Canvas.wid == null || Canvas.hei == null) {
+			return;
+		}
+
+		const container = this.ctx.canvas.parentElement;
+		if(container == null) {
+			return;
+		}
+
+		const width = container.clientWidth;
+		const height = container.clientHeight;
+		if(width <= 0 || height <= 0) {
+			return;
+		}
+
+		const old_cols = this.cols || 0;
+		const top_index = this.cam == null ? 0 : Math.floor(this.cam.y) * old_cols;
+
+		const cell_height = PaletteBar.TILE_SIZE * (Canvas.hei / Canvas.wid);
+		const cols = Math.max(1, Math.round(width / PaletteBar.TILE_SIZE));
+		const visible_rows = Math.max(1, Math.round(height / cell_height));
+
+		this.cam = new Camera(cols, visible_rows);
+		this.cols = cols;
+
+		this.map = Array.from( { length: Math.ceil(this.frame_count / cols) },
+			(_, i) => Array.from( { length: cols },
+				(_, j) =>  i * cols + j + 1));
+
+		if(this.frame_count % cols > 0) {
+			this.map[this.map.length - 1].splice(this.frame_count % cols);
+		}
+
+		this.rows = this.map.length;
+
+		const max_scroll = Math.max(0, this.rows - visible_rows);
+		if(old_cols > 0 && max_scroll > 0) {
+			this.cam.y = Math.min(Math.floor(top_index / cols), max_scroll);
+		}
+
+		this.ctx.canvas.width = Canvas.wid * cols;
+		this.ctx.canvas.height = Canvas.hei * visible_rows;
+
+		this.clear();
+		this.draw();
 	}
 }
