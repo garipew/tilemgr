@@ -1,4 +1,4 @@
-class PaletteBar extends Canvas{
+class PaletteWindow extends Canvas{
 	static DRAG_BUTTON = 1;
 	static MIN_WIDTH = 160;
 	static MIN_HEIGHT = 160;
@@ -23,12 +23,12 @@ class PaletteBar extends Canvas{
 
 		element.addEventListener("mousedown", (e) => this.start_drag(e));
 		element.addEventListener("auxclick", (e) => {
-			if(e.button === PaletteBar.DRAG_BUTTON) {
+			if(e.button === PaletteWindow.DRAG_BUTTON) {
 				e.preventDefault();
 			}
 		});
 
-		for(const corner of PaletteBar.CORNERS) {
+		for(const corner of PaletteWindow.CORNERS) {
 			const handle = document.createElement("div");
 			handle.className = `resize-handle ${corner}`;
 			handle.addEventListener("mousedown", (e) => this.start_resize(e, corner));
@@ -56,7 +56,7 @@ class PaletteBar extends Canvas{
 	}
 
 	start_drag(e) {
-		if(e.button !== PaletteBar.DRAG_BUTTON) {
+		if(e.button !== PaletteWindow.DRAG_BUTTON) {
 			return;
 		}
 		e.preventDefault();
@@ -119,8 +119,8 @@ class PaletteBar extends Canvas{
 		const bounds = this.bounds.getBoundingClientRect();
 		const dx = e.clientX - state.pointer_x;
 		const dy = e.clientY - state.pointer_y;
-		const min_width = Math.min(PaletteBar.MIN_WIDTH, bounds.width);
-		const min_height = Math.min(PaletteBar.MIN_HEIGHT, bounds.height);
+		const min_width = Math.min(PaletteWindow.MIN_WIDTH, bounds.width);
+		const min_height = Math.min(PaletteWindow.MIN_HEIGHT, bounds.height);
 
 		let left = state.left;
 		let top = state.top;
@@ -194,8 +194,8 @@ class PaletteBar extends Canvas{
 		const old_cols = this.cols || 0;
 		const top_index = this.cam == null ? 0 : Math.floor(this.cam.y) * old_cols;
 
-		const cell_height = PaletteBar.TILE_SIZE * (Canvas.hei / Canvas.wid);
-		const cols = Math.max(1, Math.round(width / PaletteBar.TILE_SIZE));
+		const cell_height = PaletteWindow.TILE_SIZE * (Canvas.hei / Canvas.wid);
+		const cols = Math.max(1, Math.round(width / PaletteWindow.TILE_SIZE));
 		const visible_rows = Math.max(1, Math.round(height / cell_height));
 
 		this.cam = new Camera(cols, visible_rows);
