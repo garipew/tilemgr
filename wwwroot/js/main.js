@@ -1,9 +1,7 @@
 viewport.style.cursor = "pointer";
 palette.style.cursor = "pointer";
 const tilemap_canvas = new Canvas(viewport.getContext("2d"));
-const palette_canvas = new Palette(palette.getContext("2d"));
-
-new Sidebar(document.getElementById("sidebar"), document.querySelector("main"));
+const palette_canvas = new PaletteBar(palette.getContext("2d"), document.getElementById("sidebar"), document.querySelector("main"));
 
 let mouse = {down: false, grab: null}
 let stage = 0
