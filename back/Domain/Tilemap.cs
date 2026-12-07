@@ -11,17 +11,14 @@ public class Tilemap
 	public byte[,] Map { get; set; } = null!;
 	public string TilesetPath { get; set; } = null!;
 
-	public void UpdateTile(int x, int y, int tile) {
-		if (y >= Map.GetLength(0)) {
-			return;
-		}
-		if (x >= Map.GetLength(1)) {
-			return;
-		}
-		if (tile > TileCount) {
-			return;
-		}
+	public bool UpdateTile(int x, int y, byte tile) {
+		if (x < 0 || y < 0) return false;
+		if (y >= Map.GetLength(0)) return false;
+		if (x >= Map.GetLength(1)) return false;
+		// TileCount + sentinel for no tile
+		if (tile > TileCount) return false;
 		Map[y,x] = tile;
+		return true;
 	}
 
 	public void Rename(string newTitle) {
