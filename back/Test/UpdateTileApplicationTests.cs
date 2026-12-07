@@ -152,4 +152,43 @@ public class UpdateTileApplicationTests
 		Assert.False(result);
 		Assert.Equal((byte)0, tilemap.Map[0, 0]);
 	}
+
+	[Fact]
+	public async Task UpdateTile_WhenSuccessful_SavesChanges()
+	{
+		var tilemap = CreateTilemap();
+		var repository = new InMemoryTilemapRepository(tilemap);
+		var application = new UpdateTileApplication(repository);
+
+		var result = await application.UpdateTile(tilemap.Id, 0, 0, 1);
+
+		Assert.True(result);
+		Assert.Equal(1, repository.SaveCount);
+	}
+
+	[Fact]
+	public async Task UpdateTile_WhenTilemapDoesNotExist_DoesNotSaveChanges()
+	{
+		var tilemap = CreateTilemap();
+		var repository = new InMemoryTilemapRepository(tilemap);
+		var application = new UpdateTileApplication(repository);
+
+		var result = await application.UpdateTile(99, 0, 0, 1);
+
+		Assert.False(result);
+		Assert.Equal(0, repository.SaveCount);
+	}
+
+	[Fact]
+	public async Task UpdateTile_WhenDomainRejectsTheUpdate_DoesNotSaveChanges()
+	{
+		var tilemap = CreateTilemap();
+		var repository = new InMemoryTilemapRepository(tilemap);
+		var application = new UpdateTileApplication(repository);
+
+		var result = await application.UpdateTile(tilemap.Id, 99, 0, 1);
+
+		Assert.False(result);
+		Assert.Equal(0, repository.SaveCount);
+	}
 }
