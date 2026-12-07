@@ -9,7 +9,11 @@ public class UpdateTileApplication(ITilemapRepository repo)
 		if (tilemap == null) {
 			return false;
 		}
-		return tilemap.UpdateTile(x, y, tile);
+		if (!tilemap.UpdateTile(x, y, tile)) {
+			return false;
+		}
+		await repo.SaveChanges();
+		return true;
 	}
 
 }
