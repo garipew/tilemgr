@@ -15,12 +15,12 @@ services:
     ports:
       - "5273:5273"
     environment:
-      ConnectionStrings__ProjectContext: Host=db;Database=tilemgr;Username=${DB_USER:-tilemgr};Password=${DB_PASSWORD:-tilemgr}
+      ConnectionStrings__TilemgrContext: Host=db;Database=tilemgr;Username=${DB_USER:-tilemgr};Password=${DB_PASSWORD:-tilemgr}
 
   migrate:
     image: tilemgr:latest
     depends_on:
       - db
-    entrypoint: ["sh", "-c", "until dotnet ef database update; do sleep 2; done"]
+    entrypoint: ["sh", "-c", "until dotnet ef database update --project Infra --startup-project Presentation --context TilemgrDbContext; do sleep 2; done"]
     environment:
-      ConnectionStrings__ProjectContext: Host=db;Database=tilemgr;Username=${DB_USER:-tilemgr};Password=${DB_PASSWORD:-tilemgr}
+      ConnectionStrings__TilemgrContext: Host=db;Database=tilemgr;Username=${DB_USER:-tilemgr};Password=${DB_PASSWORD:-tilemgr}
