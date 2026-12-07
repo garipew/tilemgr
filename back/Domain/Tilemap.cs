@@ -21,7 +21,7 @@ public class Tilemap
 		if (tile > TileCount) {
 			return;
 		}
-		Map[y][x] = tile;
+		Map[y,x] = tile;
 	}
 
 	public void Rename(string newTitle) {
