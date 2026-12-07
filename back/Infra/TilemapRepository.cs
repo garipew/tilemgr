@@ -12,5 +12,9 @@ public class TilemapRepository : ITilemapRepository
 		_ctx = ctx;
 	}
 
-	public Task<Tilemap?> GetById(int id) => ctx.Tilemaps.FindAsync(id).AsTask();
+	public Task<Tilemap?> GetById(int id) => _ctx.Tilemaps.FindAsync(id).AsTask();
+
+	public async Task Add(Tilemap tilemap) => await _ctx.Tilemaps.AddAsync(tilemap);
+
+	public Task SaveChanges() => _ctx.SaveChangesAsync();
 }
