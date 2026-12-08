@@ -33,11 +33,12 @@ app.MapPost("/tilemaps", async (CreateTilemapRequest request, CreateTilemapAppli
 	return tilemap is null
 		? Results.BadRequest()
 		: Results.Created($"/tilemap/{tilemap.Id}", TilemapResponse.From(tilemap));
+});
 
 app.MapGet("/tilemaps", async (ListTilemapsApplication listTilemaps) =>
 {
 	var tilemaps = await listTilemaps.GetAll();
-	return Results.Ok(tilemaps.Select(TilemapSummaryResponse.From));
+	return Results.Ok(tilemaps);
 });
 
 app.MapGet("/tilemaps/{id:int}", async (int id, GetTilemapApplication getTilemap) =>
