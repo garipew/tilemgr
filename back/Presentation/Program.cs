@@ -14,6 +14,7 @@ builder.Services.AddDbContext<TilemgrDbContext>(options =>
 builder.Services.AddScoped<ITilemapRepository, TilemapRepository>();
 builder.Services.AddScoped<CreateTilemapApplication>();
 builder.Services.AddScoped<GetTilemapApplication>();
+builder.Services.AddScoped<ListTilemapsApplication>();
 builder.Services.AddScoped<UpdateTileApplication>();
 
 var app = builder.Build();
@@ -32,6 +33,11 @@ app.MapPost("/tilemaps", async (CreateTilemapRequest request, CreateTilemapAppli
 	return tilemap is null
 		? Results.BadRequest()
 		: Results.Created($"/tilemap/{tilemap.Id}", TilemapResponse.From(tilemap));
+
+app.MapGet("/tilemaps", async (ListTilemapsApplication listTilemaps) =>
+{
+	var tilemaps = await listTilemaps.GetAll();
+	return Results.Ok(tilemaps.Select(TilemapSummaryResponse.From));
 });
 
 app.MapGet("/tilemaps/{id:int}", async (int id, GetTilemapApplication getTilemap) =>
