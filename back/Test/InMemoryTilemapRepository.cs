@@ -23,6 +23,9 @@ public sealed class InMemoryTilemapRepository : ITilemapRepository
 	public Task<Tilemap?> GetById(int id) =>
 		Task.FromResult(_tilemaps.GetValueOrDefault(id));
 
+	public Task<IReadOnlyList<Tilemap>> GetAll() =>
+		Task.FromResult<IReadOnlyList<Tilemap>>(_tilemaps.Values.OrderBy(t => t.Id).ToList());
+
 	public Task Add(Tilemap tilemap)
 	{
 		if (tilemap.Id == 0)
@@ -35,6 +38,12 @@ public sealed class InMemoryTilemapRepository : ITilemapRepository
 		}
 
 		_tilemaps[tilemap.Id] = tilemap;
+		return Task.CompletedTask;
+	}
+
+	public Task Remove(Tilemap tilemap)
+	{
+		_tilemaps.Remove(tilemap.Id);
 		return Task.CompletedTask;
 	}
 
