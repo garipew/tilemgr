@@ -13,6 +13,7 @@ builder.Services.AddDbContext<TilemgrDbContext>(options =>
 
 builder.Services.AddScoped<ITilemapRepository, TilemapRepository>();
 builder.Services.AddScoped<CreateTilemapApplication>();
+builder.Services.AddScoped<GetTilemapApplication>();
 builder.Services.AddScoped<UpdateTileApplication>();
 
 var app = builder.Build();
@@ -33,9 +34,9 @@ app.MapPost("/tilemaps", async (CreateTilemapRequest request, CreateTilemapAppli
 		: Results.Created($"/tilemap/{tilemap.Id}", TilemapResponse.From(tilemap));
 });
 
-app.MapGet("/tilemaps/{id:int}", async (int id, ITilemapRepository repository) =>
+app.MapGet("/tilemaps/{id:int}", async (int id, GetTilemapApplication getTilemap) =>
 {
-	var tilemap = await repository.GetById(id);
+	var tilemap = await getTilemap.GetById(id);
 
 	return tilemap is null
 		? Results.NotFound()
@@ -46,14 +47,14 @@ app.MapPost("/tilemaps/{id:int}", async (
 	int id,
 	UpdateTileRequest request,
 	UpdateTileApplication updateTile,
-	ITilemapRepository repository) =>
+	GetTilemapApplication getTilemap) =>
 {
 	if (await updateTile.UpdateTile(id, request.X, request.Y, request.Tile))
 	{
 		return Results.NoContent();
 	}
 
-	return await repository.GetById(id) is null
+	return await getTilemap.GetById(id) is null
 		? Results.NotFound()
 		: Results.BadRequest();
 });
