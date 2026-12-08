@@ -33,7 +33,7 @@ app.MapPost("/tilemaps", async (CreateTilemapRequest request, CreateTilemapAppli
 		: Results.Created($"/tilemap/{tilemap.Id}", TilemapResponse.From(tilemap));
 });
 
-app.MapGet("/tilemap/{id:int}", async (int id, ITilemapRepository repository) =>
+app.MapGet("/tilemaps/{id:int}", async (int id, ITilemapRepository repository) =>
 {
 	var tilemap = await repository.GetById(id);
 
@@ -42,7 +42,7 @@ app.MapGet("/tilemap/{id:int}", async (int id, ITilemapRepository repository) =>
 		: Results.Ok(TilemapResponse.From(tilemap));
 });
 
-app.MapPost("/tilemap/{id:int}", async (
+app.MapPost("/tilemaps/{id:int}", async (
 	int id,
 	UpdateTileRequest request,
 	UpdateTileApplication updateTile,
