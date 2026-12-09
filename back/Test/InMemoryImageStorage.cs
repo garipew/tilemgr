@@ -19,8 +19,10 @@ public sealed class InMemoryImageStorage : IImageStorage
 
 	public int SaveCount { get; private set; }
 	public int DeleteCount { get; private set; }
+	public int OpenReadCount { get; private set; }
 	public string? LastSavedPath { get; private set; }
 	public string? LastDeletedPath { get; private set; }
+	public string? LastOpenedPath { get; private set; }
 
 	public IReadOnlyDictionary<string, byte[]> Files => _files;
 
@@ -44,10 +46,15 @@ public sealed class InMemoryImageStorage : IImageStorage
 		return new StoredFile(path, _width, _height);
 	}
 
-	public Task<Stream?> OpenRead(string location) =>
-		Task.FromResult<Stream?>(_files.TryGetValue(location, out var content)
+	public Task<Stream?> OpenRead(string location)
+	{
+		OpenReadCount++;
+		LastOpenedPath = location;
+
+		return Task.FromResult<Stream?>(_files.TryGetValue(location, out var content)
 			? new MemoryStream(content)
 			: null);
+	}
 
 	public Task Delete(string location)
 	{
