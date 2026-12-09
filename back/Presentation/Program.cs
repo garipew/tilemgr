@@ -25,6 +25,7 @@ builder.Services.AddScoped<CreateTilemapApplication>();
 builder.Services.AddScoped<GetTilemapApplication>();
 builder.Services.AddScoped<ListTilemapsApplication>();
 builder.Services.AddScoped<ExportTilemapApplication>();
+builder.Services.AddScoped<DeleteTilemapApplication>();
 builder.Services.AddScoped<UpdateTileApplication>();
 
 var app = builder.Build();
@@ -104,6 +105,13 @@ app.MapGet("/tilemaps/{id:int}/export", async (int id, ExportTilemapApplication 
 		archive,
 		"application/zip",
 		fileDownloadName: $"{ToFileName(export.Tilemap.Title)}.zip");
+});
+
+app.MapDelete("/tilemaps/{id:int}", async (int id, DeleteTilemapApplication deleteTilemap) =>
+{
+	return await deleteTilemap.DeleteTilemap(id)
+		? Results.NoContent()
+		: Results.NotFound();
 });
 
 app.MapPost("/tilemaps/{id:int}", async (
