@@ -2,38 +2,32 @@ using Tilemgr.Domain;
 
 namespace Tilemgr.Presentation.DTO;
 
+public sealed record TileRunResponse(int Count, int Tile);
+
 public sealed record TilemapResponse(
 	int Id,
 	DateTime CreatedAt,
+	string Title,
 	int TileWidth,
 	int TileHeight,
 	int TileCount,
-	string Title,
-	int[][] Map,
-	string TilesetPath)
+	int MapWidth,
+	int MapHeight,
+	string TilesetPath,
+	IReadOnlyList<TileRunResponse> Map)
 {
-	public static TilemapResponse From(Tilemap tilemap)
-	{
-		var map = new int[tilemap.Map.GetLength(0)][];
-
-		for (var y = 0; y < tilemap.Map.GetLength(0); y++)
-		{
-			map[y] = new int[tilemap.Map.GetLength(1)];
-
-			for (var x = 0; x < tilemap.Map.GetLength(1); x++)
-			{
-				map[y][x] = tilemap.Map[y, x];
-			}
-		}
-
-		return new TilemapResponse(
+	public static TilemapResponse From(Tilemap tilemap) =>
+		new(
 			tilemap.Id,
 			tilemap.CreatedAt,
+			tilemap.Title,
 			tilemap.TileWidth,
 			tilemap.TileHeight,
 			tilemap.TileCount,
-			tilemap.Title,
-			map,
-			tilemap.TilesetPath);
-	}
+			tilemap.Map.GetLength(1),
+			tilemap.Map.GetLength(0),
+			tilemap.TilesetPath,
+			tilemap.Compress()
+				.Select(run => new TileRunResponse(run.Count, run.Tile))
+				.ToList());
 }
