@@ -5,6 +5,7 @@ using System.Text.Json;
 using Tilemgr.Application;
 using Tilemgr.Infra;
 using Tilemgr.Presentation.DTO;
+using Tilemgr.Presentation.Export;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,6 +24,7 @@ builder.Services.AddSingleton<IImageStorage>(_ =>
 builder.Services.AddScoped<CreateTilemapApplication>();
 builder.Services.AddScoped<GetTilemapApplication>();
 builder.Services.AddScoped<ListTilemapsApplication>();
+builder.Services.AddScoped<ExportTilemapApplication>();
 builder.Services.AddScoped<UpdateTileApplication>();
 
 var app = builder.Build();
@@ -76,23 +78,32 @@ app.MapGet("/tilemaps/{id:int}", async (int id, GetTilemapApplication getTilemap
 		: Results.Ok(TilemapResponse.From(tilemap));
 });
 
-app.MapGet("/tilemaps/{id:int}/export", async (int id, GetTilemapApplication getTilemap) =>
+app.MapGet("/tilemaps/{id:int}/export", async (int id, ExportTilemapApplication exportTilemap) =>
 {
-	var tilemap = await getTilemap.GetById(id);
+	var export = await exportTilemap.ExportTilemap(id);
 
-	if (tilemap is null)
+	if (export is null)
 	{
 		return Results.NotFound();
 	}
 
-	var json = JsonSerializer.SerializeToUtf8Bytes(
-		TilemapResponse.From(tilemap),
+	await using var tileset = export.Tileset;
+
+	var manifest = TilemapResponse.From(export.Tilemap) with
+	{
+		TilesetPath = export.TilesetEntryName,
+	};
+
+	var archive = await TilemapArchive.CreateAsync(
+		manifest,
+		tileset,
+		export.TilesetEntryName,
 		exportJsonOptions);
 
 	return Results.File(
-		json,
-		"application/json",
-		fileDownloadName: $"{ToFileName(tilemap.Title)}.json");
+		archive,
+		"application/zip",
+		fileDownloadName: $"{ToFileName(export.Tilemap.Title)}.zip");
 });
 
 app.MapPost("/tilemaps/{id:int}", async (
