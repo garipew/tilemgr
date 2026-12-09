@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 using Tilemgr.Application;
 using Tilemgr.Infra;
 using Tilemgr.Presentation.DTO;
@@ -8,10 +10,15 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("TilemgrContext")
 	?? throw new InvalidOperationException("Connection string 'TilemgrContext' is not configured.");
 
+var uploadsPath = Path.Combine(builder.Environment.ContentRootPath, "uploads");
+var tilesetsPath = Path.Combine(uploadsPath, "tilesets");
+
 builder.Services.AddDbContext<TilemgrDbContext>(options =>
 	options.UseNpgsql(connectionString));
 
 builder.Services.AddScoped<ITilemapRepository, TilemapRepository>();
+builder.Services.AddSingleton<IImageStorage>(_ =>
+	new LocalImageStorage(tilesetsPath, "/uploads/tilesets"));
 builder.Services.AddScoped<CreateTilemapApplication>();
 builder.Services.AddScoped<GetTilemapApplication>();
 builder.Services.AddScoped<ListTilemapsApplication>();
@@ -19,21 +26,37 @@ builder.Services.AddScoped<UpdateTileApplication>();
 
 var app = builder.Build();
 
-app.MapPost("/tilemaps", async (CreateTilemapRequest request, CreateTilemapApplication createTilemap) =>
+Directory.CreateDirectory(uploadsPath);
+
+app.UseStaticFiles(new StaticFileOptions
 {
+	FileProvider = new PhysicalFileProvider(uploadsPath),
+	RequestPath = "/uploads",
+});
+
+app.MapPost("/tilemaps", async (
+	[FromForm] CreateTilemapRequest request,
+	CreateTilemapApplication createTilemap) =>
+{
+	if (request.Tileset is null || request.Tileset.Length == 0)
+	{
+		return Results.BadRequest();
+	}
+
+	await using var tilesetImage = request.Tileset.OpenReadStream();
+
 	var tilemap = await createTilemap.CreateTilemap(
 		request.TileWidth,
 		request.TileHeight,
-		request.TileCount,
 		request.Title,
 		request.MapWidth,
 		request.MapHeight,
-		request.TilesetPath);
+		tilesetImage);
 
 	return tilemap is null
 		? Results.BadRequest()
 		: Results.Created($"/tilemap/{tilemap.Id}", TilemapResponse.From(tilemap));
-});
+}).DisableAntiforgery();
 
 app.MapGet("/tilemaps", async (ListTilemapsApplication listTilemaps) =>
 {

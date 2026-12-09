@@ -2,18 +2,17 @@ using Tilemgr.Domain;
 
 namespace Tilemgr.Application;
 
-public class CreateTilemapApplication(ITilemapRepository repo)
+public class CreateTilemapApplication(ITilemapRepository repo, IImageStorage imgStorage)
 {
 	public async Task<Tilemap?> CreateTilemap(
 		int tileWidth,
 		int tileHeight,
-		int tileCount,
 		string title,
 		int mapWidth,
 		int mapHeight,
-		string tilesetPath)
+		Stream tilesetImage)
 	{
-		if (tileWidth <= 0 || tileHeight <= 0 || tileCount < 0 || tileCount > byte.MaxValue)
+		if (tileWidth <= 0 || tileHeight <= 0)
 		{
 			return null;
 		}
@@ -23,8 +22,25 @@ public class CreateTilemapApplication(ITilemapRepository repo)
 			return null;
 		}
 
-		if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(tilesetPath))
+		if (string.IsNullOrWhiteSpace(title))
 		{
+			return null;
+		}
+
+		var storedImg = await imgStorage.Save(tilesetImage);
+
+		if (storedImg is null)
+		{
+			return null;
+		}
+
+		var tileCount = (long)(storedImg.Width / tileWidth) *
+			(storedImg.Height / tileHeight);
+
+		// The map stores tile ids as bytes, so 255 is the highest usable tile count.
+		if (tileCount <= 0 || tileCount > byte.MaxValue)
+		{
+			await imgStorage.Delete(storedImg.Location);
 			return null;
 		}
 
@@ -34,14 +50,22 @@ public class CreateTilemapApplication(ITilemapRepository repo)
 			CreatedAt = DateTime.UtcNow,
 			TileWidth = tileWidth,
 			TileHeight = tileHeight,
-			TileCount = tileCount,
+			TileCount = (int)tileCount,
 			Title = title,
 			Map = new byte[mapHeight, mapWidth],
-			TilesetPath = tilesetPath,
+			TilesetPath = storedImg.Location,
 		};
 
-		await repo.Add(tilemap);
-		await repo.SaveChanges();
+		try
+		{
+			await repo.Add(tilemap);
+			await repo.SaveChanges();
+		}
+		catch
+		{
+			await imgStorage.Delete(storedImg.Location);
+			throw;
+		}
 
 		return tilemap;
 	}
