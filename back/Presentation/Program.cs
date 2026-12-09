@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
+using System.Text.Json;
 using Tilemgr.Application;
 using Tilemgr.Infra;
 using Tilemgr.Presentation.DTO;
@@ -22,9 +23,12 @@ builder.Services.AddSingleton<IImageStorage>(_ =>
 builder.Services.AddScoped<CreateTilemapApplication>();
 builder.Services.AddScoped<GetTilemapApplication>();
 builder.Services.AddScoped<ListTilemapsApplication>();
+builder.Services.AddScoped<ExportTilemapApplication>();
 builder.Services.AddScoped<UpdateTileApplication>();
 
 var app = builder.Build();
+
+var exportJsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 
 Directory.CreateDirectory(uploadsPath);
 
@@ -73,6 +77,25 @@ app.MapGet("/tilemaps/{id:int}", async (int id, GetTilemapApplication getTilemap
 		: Results.Ok(TilemapResponse.From(tilemap));
 });
 
+app.MapGet("/tilemaps/{id:int}/export", async (int id, ExportTilemapApplication exportTilemap) =>
+{
+	var export = await exportTilemap.ExportTilemap(id);
+
+	if (export is null)
+	{
+		return Results.NotFound();
+	}
+
+	var json = JsonSerializer.SerializeToUtf8Bytes(
+		TilemapExportResponse.From(export),
+		exportJsonOptions);
+
+	return Results.File(
+		json,
+		"application/json",
+		fileDownloadName: $"{ToFileName(export.Title)}.json");
+});
+
 app.MapPost("/tilemaps/{id:int}", async (
 	int id,
 	UpdateTileRequest request,
@@ -90,3 +113,11 @@ app.MapPost("/tilemaps/{id:int}", async (
 });
 
 app.Run();
+
+static string ToFileName(string title)
+{
+	var invalid = Path.GetInvalidFileNameChars();
+	var sanitized = new string(title.Select(c => invalid.Contains(c) ? '_' : c).ToArray()).Trim();
+
+	return string.IsNullOrEmpty(sanitized) ? "tilemap" : sanitized;
+}
