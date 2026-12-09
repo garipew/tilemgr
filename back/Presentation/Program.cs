@@ -23,7 +23,6 @@ builder.Services.AddSingleton<IImageStorage>(_ =>
 builder.Services.AddScoped<CreateTilemapApplication>();
 builder.Services.AddScoped<GetTilemapApplication>();
 builder.Services.AddScoped<ListTilemapsApplication>();
-builder.Services.AddScoped<ExportTilemapApplication>();
 builder.Services.AddScoped<UpdateTileApplication>();
 
 var app = builder.Build();
@@ -77,23 +76,23 @@ app.MapGet("/tilemaps/{id:int}", async (int id, GetTilemapApplication getTilemap
 		: Results.Ok(TilemapResponse.From(tilemap));
 });
 
-app.MapGet("/tilemaps/{id:int}/export", async (int id, ExportTilemapApplication exportTilemap) =>
+app.MapGet("/tilemaps/{id:int}/export", async (int id, GetTilemapApplication getTilemap) =>
 {
-	var export = await exportTilemap.ExportTilemap(id);
+	var tilemap = await getTilemap.GetById(id);
 
-	if (export is null)
+	if (tilemap is null)
 	{
 		return Results.NotFound();
 	}
 
 	var json = JsonSerializer.SerializeToUtf8Bytes(
-		TilemapExportResponse.From(export),
+		TilemapResponse.From(tilemap),
 		exportJsonOptions);
 
 	return Results.File(
 		json,
 		"application/json",
-		fileDownloadName: $"{ToFileName(export.Title)}.json");
+		fileDownloadName: $"{ToFileName(tilemap.Title)}.json");
 });
 
 app.MapPost("/tilemaps/{id:int}", async (
