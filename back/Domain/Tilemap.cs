@@ -1,5 +1,10 @@
 namespace Tilemgr.Domain;
 
+/// <summary>
+/// A run of equal tiles in row-major order. <see cref="Count"/> is capped at 255.
+/// </summary>
+public readonly record struct TileRun(byte Count, byte Tile);
+
 public class Tilemap
 {
 	public int Id { get; set; }
@@ -23,5 +28,39 @@ public class Tilemap
 
 	public void Rename(string newTitle) {
 		Title = newTitle;
+	}
+
+	/// <summary>
+	/// Encodes the map as run-length pairs in row-major order. Runs may span rows and
+	/// are split every 255 tiles. An empty map produces no runs.
+	/// </summary>
+	public IReadOnlyList<TileRun> Compress()
+	{
+		var runs = new List<TileRun>();
+
+		if (Map.Length == 0)
+		{
+			return runs;
+		}
+
+		var count = 0;
+		var last = Map[0, 0];
+
+		foreach (var tile in Map)
+		{
+			if (tile == last && count < byte.MaxValue)
+			{
+				count++;
+				continue;
+			}
+
+			runs.Add(new TileRun((byte)count, last));
+			last = tile;
+			count = 1;
+		}
+
+		runs.Add(new TileRun((byte)count, last));
+
+		return runs;
 	}
 }
