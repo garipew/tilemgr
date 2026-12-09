@@ -67,7 +67,7 @@ app.MapPost("/tilemaps", async (
 app.MapGet("/tilemaps", async (ListTilemapsApplication listTilemaps) =>
 {
 	var tilemaps = await listTilemaps.GetAll();
-	return Results.Ok(tilemaps);
+	return Results.Ok(tilemaps.Select(TilemapResponse.From).ToList());
 });
 
 app.MapGet("/tilemaps/{id:int}", async (int id, GetTilemapApplication getTilemap) =>
