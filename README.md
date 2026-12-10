@@ -43,6 +43,8 @@ dotnet run
 
 Then open the application on `http://localhost:5273` in your browser.
 
+Interactive API documentation is available at `/swagger` (for example, `http://localhost:5273/swagger`).
+
 ## Export format
 
 Tilemgr allows users to export projects to a custom binary format at any time. The structure of the binary file is:
