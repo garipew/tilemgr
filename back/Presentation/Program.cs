@@ -118,22 +118,6 @@ app.MapDelete("/tilemaps/{id:int}", async (int id, DeleteTilemapApplication dele
 		: Results.NotFound();
 });
 
-app.MapPost("/tilemaps/{id:int}", async (
-	int id,
-	UpdateTileRequest request,
-	UpdateTileApplication updateTile,
-	GetTilemapApplication getTilemap) =>
-{
-	if (await updateTile.UpdateTile(id, request.X, request.Y, request.Tile))
-	{
-		return Results.NoContent();
-	}
-
-	return await getTilemap.GetById(id) is null
-		? Results.NotFound()
-		: Results.BadRequest();
-});
-
 app.Run();
 
 static string ToFileName(string title)
