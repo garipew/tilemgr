@@ -6,6 +6,7 @@ using Tilemgr.Application;
 using Tilemgr.Infra;
 using Tilemgr.Presentation.DTO;
 using Tilemgr.Presentation.Export;
+using Tilemgr.Presentation.Hubs;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -27,6 +28,7 @@ builder.Services.AddScoped<ListTilemapsApplication>();
 builder.Services.AddScoped<ExportTilemapApplication>();
 builder.Services.AddScoped<DeleteTilemapApplication>();
 builder.Services.AddScoped<UpdateTileApplication>();
+builder.Services.AddSignalR();
 
 var app = builder.Build();
 
@@ -39,6 +41,8 @@ app.UseStaticFiles(new StaticFileOptions
 	FileProvider = new PhysicalFileProvider(uploadsPath),
 	RequestPath = "/uploads",
 });
+
+app.MapHub<TilemapHub>("/hubs/tilemaps");
 
 app.MapPost("/tilemaps", async (
 	[FromForm] CreateTilemapRequest request,
