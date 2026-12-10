@@ -19,6 +19,20 @@ var connectionString = builder.Configuration.GetConnectionString("TilemgrContext
 var uploadsPath = Path.Combine(builder.Environment.ContentRootPath, "uploads");
 var tilesetsPath = Path.Combine(uploadsPath, "tilesets");
 
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+
+builder.Services.AddCors(options =>
+{
+	options.AddPolicy("Frontend", policy =>
+	{
+		policy
+			.WithOrigins(allowedOrigins)
+			.AllowAnyHeader()
+			.AllowAnyMethod()
+			.AllowCredentials();
+	});
+});
+
 builder.Services.AddDbContext<TilemgrDbContext>(options =>
 	options.UseNpgsql(connectionString));
 
@@ -70,6 +84,8 @@ var app = builder.Build();
 var exportJsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 
 Directory.CreateDirectory(uploadsPath);
+
+app.UseCors("Frontend");
 
 app.UseSwagger();
 app.UseSwaggerUI(options =>
