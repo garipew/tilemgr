@@ -4,16 +4,23 @@ namespace Tilemgr.Application;
 
 public class UpdateTileApplication(ITilemapRepository repo)
 {
-	public async Task<bool> UpdateTile(int id, int x, int y, byte tile) {
+	public async Task<UpdateTileResult> UpdateTile(int id, int x, int y, byte tile) {
 		Tilemap? tilemap = await repo.GetById(id);
 		if (tilemap == null) {
-			return false;
+			return UpdateTileResult.Failed(UpdateTileError.TilemapNotFound);
 		}
-		if (!tilemap.UpdateTile(x, y, tile)) {
-			return false;
+
+		var outcome = tilemap.UpdateTile(x, y, tile);
+
+		if (outcome != TileUpdateOutcome.Updated) {
+			return UpdateTileResult.Failed(
+				outcome == TileUpdateOutcome.OutOfBounds
+					? UpdateTileError.OutOfBounds
+					: UpdateTileError.TileIndexOutOfRange);
 		}
+
 		await repo.SaveChanges();
-		return true;
+		return UpdateTileResult.Updated;
 	}
 
 }

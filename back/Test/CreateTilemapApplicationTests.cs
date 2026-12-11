@@ -1,4 +1,5 @@
 using Tilemgr.Application;
+using Tilemgr.Domain;
 
 namespace Tilemgr.Test;
 
@@ -23,7 +24,7 @@ public class CreateTilemapApplicationTests
 	{
 		var application = CreateApplication(out var repository, out var fileStorage);
 
-		var tilemap = await application.CreateTilemap(
+		var result = await application.CreateTilemap(
 			16,
 			16,
 			"Test tilemap",
@@ -31,6 +32,8 @@ public class CreateTilemapApplicationTests
 			2,
 			Tileset());
 
+		Assert.True(result.IsSuccess);
+		var tilemap = result.Tilemap;
 		Assert.NotNull(tilemap);
 		Assert.True(tilemap.Id > 0);
 		Assert.Equal("Test tilemap", tilemap.Title);
@@ -51,7 +54,7 @@ public class CreateTilemapApplicationTests
 	{
 		var application = CreateApplication(out _, out _);
 
-		var tilemap = await application.CreateTilemap(
+		var result = await application.CreateTilemap(
 			16,
 			16,
 			"Test tilemap",
@@ -59,7 +62,7 @@ public class CreateTilemapApplicationTests
 			2,
 			Tileset());
 
-		Assert.NotNull(tilemap);
+		var tilemap = Assert.IsType<Tilemap>(result.Tilemap);
 		Assert.Equal(2, tilemap.Map.GetLength(0));
 		Assert.Equal(3, tilemap.Map.GetLength(1));
 		Assert.All(tilemap.Map.Cast<byte>(), tile => Assert.Equal((byte)0, tile));
@@ -71,7 +74,7 @@ public class CreateTilemapApplicationTests
 		var application = CreateApplication(out _, out _);
 		var before = DateTime.UtcNow;
 
-		var tilemap = await application.CreateTilemap(
+		var result = await application.CreateTilemap(
 			16,
 			16,
 			"Test tilemap",
@@ -79,7 +82,7 @@ public class CreateTilemapApplicationTests
 			2,
 			Tileset());
 
-		Assert.NotNull(tilemap);
+		var tilemap = Assert.IsType<Tilemap>(result.Tilemap);
 		Assert.InRange(tilemap.CreatedAt, before, DateTime.UtcNow);
 	}
 
@@ -101,7 +104,7 @@ public class CreateTilemapApplicationTests
 			imageWidth,
 			imageHeight);
 
-		var tilemap = await application.CreateTilemap(
+		var result = await application.CreateTilemap(
 			tileWidth,
 			tileHeight,
 			"Test tilemap",
@@ -109,7 +112,7 @@ public class CreateTilemapApplicationTests
 			2,
 			Tileset());
 
-		Assert.NotNull(tilemap);
+		var tilemap = Assert.IsType<Tilemap>(result.Tilemap);
 		Assert.Equal(expectedTileCount, tilemap.TileCount);
 	}
 
@@ -118,13 +121,13 @@ public class CreateTilemapApplicationTests
 	[InlineData(-1, 16)]
 	[InlineData(16, 0)]
 	[InlineData(16, -1)]
-	public async Task CreateTilemap_WithInvalidTileSettings_ReturnsNull(
+	public async Task CreateTilemap_WithInvalidTileSettings_ReturnsInvalidTileSize(
 		int tileWidth,
 		int tileHeight)
 	{
 		var application = CreateApplication(out var repository, out var fileStorage);
 
-		var tilemap = await application.CreateTilemap(
+		var result = await application.CreateTilemap(
 			tileWidth,
 			tileHeight,
 			"Test tilemap",
@@ -132,7 +135,8 @@ public class CreateTilemapApplicationTests
 			2,
 			Tileset());
 
-		Assert.Null(tilemap);
+		Assert.False(result.IsSuccess);
+		Assert.Equal(CreateTilemapError.InvalidTileSize, result.Error);
 		Assert.Equal(0, repository.Count);
 		Assert.Equal(0, repository.SaveCount);
 		Assert.Equal(0, fileStorage.SaveCount);
@@ -143,11 +147,11 @@ public class CreateTilemapApplicationTests
 	[InlineData(-1, 2)]
 	[InlineData(2, 0)]
 	[InlineData(2, -1)]
-	public async Task CreateTilemap_WithInvalidMapDimensions_ReturnsNull(int mapWidth, int mapHeight)
+	public async Task CreateTilemap_WithInvalidMapDimensions_ReturnsInvalidMapSize(int mapWidth, int mapHeight)
 	{
 		var application = CreateApplication(out var repository, out var fileStorage);
 
-		var tilemap = await application.CreateTilemap(
+		var result = await application.CreateTilemap(
 			16,
 			16,
 			"Test tilemap",
@@ -155,7 +159,8 @@ public class CreateTilemapApplicationTests
 			mapHeight,
 			Tileset());
 
-		Assert.Null(tilemap);
+		Assert.False(result.IsSuccess);
+		Assert.Equal(CreateTilemapError.InvalidMapSize, result.Error);
 		Assert.Equal(0, repository.Count);
 		Assert.Equal(0, repository.SaveCount);
 		Assert.Equal(0, fileStorage.SaveCount);
@@ -164,11 +169,11 @@ public class CreateTilemapApplicationTests
 	[Theory]
 	[InlineData("")]
 	[InlineData("   ")]
-	public async Task CreateTilemap_WithInvalidTitle_ReturnsNull(string title)
+	public async Task CreateTilemap_WithInvalidTitle_ReturnsInvalidTitle(string title)
 	{
 		var application = CreateApplication(out var repository, out var fileStorage);
 
-		var tilemap = await application.CreateTilemap(
+		var result = await application.CreateTilemap(
 			16,
 			16,
 			title,
@@ -176,18 +181,19 @@ public class CreateTilemapApplicationTests
 			2,
 			Tileset());
 
-		Assert.Null(tilemap);
+		Assert.False(result.IsSuccess);
+		Assert.Equal(CreateTilemapError.InvalidTitle, result.Error);
 		Assert.Equal(0, repository.Count);
 		Assert.Equal(0, repository.SaveCount);
 		Assert.Equal(0, fileStorage.SaveCount);
 	}
 
 	[Fact]
-	public async Task CreateTilemap_WhenTilesetCannotBeStored_ReturnsNull()
+	public async Task CreateTilemap_WhenTilesetCannotBeStored_ReturnsTilesetImageUnreadable()
 	{
 		var application = CreateApplication(out var repository, out var fileStorage, acceptsImage: false);
 
-		var tilemap = await application.CreateTilemap(
+		var result = await application.CreateTilemap(
 			16,
 			16,
 			"Test tilemap",
@@ -195,14 +201,15 @@ public class CreateTilemapApplicationTests
 			2,
 			Tileset());
 
-		Assert.Null(tilemap);
+		Assert.False(result.IsSuccess);
+		Assert.Equal(CreateTilemapError.TilesetImageUnreadable, result.Error);
 		Assert.Equal(0, repository.Count);
 		Assert.Equal(0, repository.SaveCount);
 		Assert.Equal(1, fileStorage.SaveCount);
 	}
 
 	[Fact]
-	public async Task CreateTilemap_WhenTilesetHasNoTiles_DeletesImageAndReturnsNull()
+	public async Task CreateTilemap_WhenTilesetHasNoTiles_DeletesImageAndReturnsTilesetHasNoTiles()
 	{
 		var application = CreateApplication(
 			out var repository,
@@ -210,7 +217,7 @@ public class CreateTilemapApplicationTests
 			imageWidth: 8,
 			imageHeight: 8);
 
-		var tilemap = await application.CreateTilemap(
+		var result = await application.CreateTilemap(
 			16,
 			16,
 			"Test tilemap",
@@ -218,7 +225,8 @@ public class CreateTilemapApplicationTests
 			2,
 			Tileset());
 
-		Assert.Null(tilemap);
+		Assert.False(result.IsSuccess);
+		Assert.Equal(CreateTilemapError.TilesetHasNoTiles, result.Error);
 		Assert.Equal(0, repository.Count);
 		Assert.Equal(0, repository.SaveCount);
 		Assert.Equal(1, fileStorage.SaveCount);
@@ -227,7 +235,7 @@ public class CreateTilemapApplicationTests
 	}
 
 	[Fact]
-	public async Task CreateTilemap_WhenTilesetHasTooManyTiles_DeletesImageAndReturnsNull()
+	public async Task CreateTilemap_WhenTilesetHasTooManyTiles_DeletesImageAndReturnsTilesetHasTooManyTiles()
 	{
 		var application = CreateApplication(
 			out var repository,
@@ -235,7 +243,7 @@ public class CreateTilemapApplicationTests
 			imageWidth: 1024,
 			imageHeight: 1024);
 
-		var tilemap = await application.CreateTilemap(
+		var result = await application.CreateTilemap(
 			16,
 			16,
 			"Test tilemap",
@@ -243,7 +251,8 @@ public class CreateTilemapApplicationTests
 			2,
 			Tileset());
 
-		Assert.Null(tilemap);
+		Assert.False(result.IsSuccess);
+		Assert.Equal(CreateTilemapError.TilesetHasTooManyTiles, result.Error);
 		Assert.Equal(0, repository.Count);
 		Assert.Equal(0, repository.SaveCount);
 		Assert.Equal(1, fileStorage.SaveCount);
@@ -259,7 +268,7 @@ public class CreateTilemapApplicationTests
 			imageWidth: 255 * 16,
 			imageHeight: 16);
 
-		var tilemap = await application.CreateTilemap(
+		var result = await application.CreateTilemap(
 			16,
 			16,
 			"Test tilemap",
@@ -267,7 +276,7 @@ public class CreateTilemapApplicationTests
 			2,
 			Tileset());
 
-		Assert.NotNull(tilemap);
+		var tilemap = Assert.IsType<Tilemap>(result.Tilemap);
 		Assert.Equal(byte.MaxValue, tilemap.TileCount);
 	}
 }

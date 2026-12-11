@@ -41,7 +41,7 @@ public class UpdateTilePersistenceTests
 		{
 			var application = new UpdateTileApplication(new TilemapRepository(context));
 
-			Assert.True(await application.UpdateTile(tilemap.Id, 2, 1, 2));
+			Assert.True((await application.UpdateTile(tilemap.Id, 2, 1, 2)).Success);
 		}
 
 		await using (var context = new TilemgrDbContext(options))

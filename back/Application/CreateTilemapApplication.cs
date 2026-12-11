@@ -4,7 +4,7 @@ namespace Tilemgr.Application;
 
 public class CreateTilemapApplication(ITilemapRepository repo, IImageStorage imgStorage)
 {
-	public async Task<Tilemap?> CreateTilemap(
+	public async Task<CreateTilemapResult> CreateTilemap(
 		int tileWidth,
 		int tileHeight,
 		string title,
@@ -14,34 +14,40 @@ public class CreateTilemapApplication(ITilemapRepository repo, IImageStorage img
 	{
 		if (tileWidth <= 0 || tileHeight <= 0)
 		{
-			return null;
+			return CreateTilemapResult.Failure(CreateTilemapError.InvalidTileSize);
 		}
 
 		if (mapWidth <= 0 || mapHeight <= 0)
 		{
-			return null;
+			return CreateTilemapResult.Failure(CreateTilemapError.InvalidMapSize);
 		}
 
 		if (string.IsNullOrWhiteSpace(title))
 		{
-			return null;
+			return CreateTilemapResult.Failure(CreateTilemapError.InvalidTitle);
 		}
 
 		var storedImg = await imgStorage.Save(tilesetImage);
 
 		if (storedImg is null)
 		{
-			return null;
+			return CreateTilemapResult.Failure(CreateTilemapError.TilesetImageUnreadable);
 		}
 
 		var tileCount = (long)(storedImg.Width / tileWidth) *
 			(storedImg.Height / tileHeight);
 
-		// The map stores tile ids as bytes, so 255 is the highest usable tile count.
-		if (tileCount <= 0 || tileCount > byte.MaxValue)
+		if (tileCount <= 0)
 		{
 			await imgStorage.Delete(storedImg.Location);
-			return null;
+			return CreateTilemapResult.Failure(CreateTilemapError.TilesetHasNoTiles);
+		}
+
+		// The map stores tile ids as bytes, so 255 is the highest usable tile count.
+		if (tileCount > byte.MaxValue)
+		{
+			await imgStorage.Delete(storedImg.Location);
+			return CreateTilemapResult.Failure(CreateTilemapError.TilesetHasTooManyTiles);
 		}
 
 		// 0 is the sentinel value used for "no tile".
@@ -67,6 +73,6 @@ public class CreateTilemapApplication(ITilemapRepository repo, IImageStorage img
 			throw;
 		}
 
-		return tilemap;
+		return CreateTilemapResult.Success(tilemap);
 	}
 }

@@ -28,36 +28,37 @@ public class UpdateTileApplicationTests
 	}
 
 	[Fact]
-	public async Task UpdateTile_WithValidCoordinates_ReturnsTrueAndUpdatesMap()
+	public async Task UpdateTile_WithValidCoordinates_ReturnsSuccessAndUpdatesMap()
 	{
 		var (application, tilemap) = CreateApplication();
 
 		var result = await application.UpdateTile(tilemap.Id, 2, 1, 2);
 
-		Assert.True(result);
+		Assert.True(result.Success);
+		Assert.Null(result.Error);
 		Assert.Equal((byte)2, tilemap.Map[1, 2]);
 	}
 
 	[Fact]
-	public async Task UpdateTile_WithZeroTile_ReturnsTrueAndUpdatesMap()
+	public async Task UpdateTile_WithZeroTile_ReturnsSuccessAndUpdatesMap()
 	{
 		var (application, tilemap) = CreateApplication();
 		tilemap.Map[0, 0] = 1;
 
 		var result = await application.UpdateTile(tilemap.Id, 0, 0, 0);
 
-		Assert.True(result);
+		Assert.True(result.Success);
 		Assert.Equal((byte)0, tilemap.Map[0, 0]);
 	}
 
 	[Fact]
-	public async Task UpdateTile_WithTileEqualToTileCount_ReturnsTrueAndUpdatesMap()
+	public async Task UpdateTile_WithTileEqualToTileCount_ReturnsSuccessAndUpdatesMap()
 	{
 		var (application, tilemap) = CreateApplication();
 
 		var result = await application.UpdateTile(tilemap.Id, 0, 0, TileCount);
 
-		Assert.True(result);
+		Assert.True(result.Success);
 		Assert.Equal((byte)TileCount, tilemap.Map[0, 0]);
 	}
 
@@ -69,7 +70,7 @@ public class UpdateTileApplicationTests
 
 		var result = await application.UpdateTile(tilemap.Id, 0, 0, 2);
 
-		Assert.True(result);
+		Assert.True(result.Success);
 		Assert.Equal((byte)2, tilemap.Map[0, 0]);
 	}
 
@@ -82,7 +83,7 @@ public class UpdateTileApplicationTests
 
 		var result = await application.UpdateTile(tilemap.Id, 2, 1, 3);
 
-		Assert.True(result);
+		Assert.True(result.Success);
 		Assert.Equal((byte)3, tilemap.Map[1, 2]);
 		Assert.Equal((byte)1, tilemap.Map[0, 1]);
 		Assert.Equal((byte)2, tilemap.Map[1, 0]);
@@ -90,13 +91,14 @@ public class UpdateTileApplicationTests
 	}
 
 	[Fact]
-	public async Task UpdateTile_WithUnknownTilemap_ReturnsFalse()
+	public async Task UpdateTile_WithUnknownTilemap_ReturnsTilemapNotFound()
 	{
 		var (application, _) = CreateApplication(id: 1);
 
 		var result = await application.UpdateTile(99, 0, 0, 1);
 
-		Assert.False(result);
+		Assert.False(result.Success);
+		Assert.Equal(UpdateTileError.TilemapNotFound, result.Error);
 	}
 
 	[Fact]
@@ -109,7 +111,7 @@ public class UpdateTileApplicationTests
 
 		var result = await application.UpdateTile(second.Id, 1, 1, 2);
 
-		Assert.True(result);
+		Assert.True(result.Success);
 		Assert.Equal((byte)2, second.Map[1, 1]);
 		Assert.Equal((byte)0, first.Map[1, 1]);
 	}
@@ -118,13 +120,14 @@ public class UpdateTileApplicationTests
 	[InlineData(-1, 0)]
 	[InlineData(0, -1)]
 	[InlineData(-1, -1)]
-	public async Task UpdateTile_WithNegativeCoordinates_ReturnsFalseAndDoesNotUpdateMap(int x, int y)
+	public async Task UpdateTile_WithNegativeCoordinates_ReturnsOutOfBounds(int x, int y)
 	{
 		var (application, tilemap) = CreateApplication();
 
 		var result = await application.UpdateTile(tilemap.Id, x, y, 1);
 
-		Assert.False(result);
+		Assert.False(result.Success);
+		Assert.Equal(UpdateTileError.OutOfBounds, result.Error);
 		Assert.All(tilemap.Map.Cast<byte>(), tile => Assert.Equal((byte)0, tile));
 	}
 
@@ -132,24 +135,26 @@ public class UpdateTileApplicationTests
 	[InlineData(3, 0)] // x == width
 	[InlineData(0, 2)] // y == height
 	[InlineData(3, 2)] // both out of bounds
-	public async Task UpdateTile_WithCoordinatesOutsideMap_ReturnsFalseAndDoesNotUpdateMap(int x, int y)
+	public async Task UpdateTile_WithCoordinatesOutsideMap_ReturnsOutOfBounds(int x, int y)
 	{
 		var (application, tilemap) = CreateApplication();
 
 		var result = await application.UpdateTile(tilemap.Id, x, y, 1);
 
-		Assert.False(result);
+		Assert.False(result.Success);
+		Assert.Equal(UpdateTileError.OutOfBounds, result.Error);
 		Assert.All(tilemap.Map.Cast<byte>(), tile => Assert.Equal((byte)0, tile));
 	}
 
 	[Fact]
-	public async Task UpdateTile_WithTileGreaterThanTileCount_ReturnsFalseAndDoesNotUpdateMap()
+	public async Task UpdateTile_WithTileGreaterThanTileCount_ReturnsTileIndexOutOfRange()
 	{
 		var (application, tilemap) = CreateApplication();
 
 		var result = await application.UpdateTile(tilemap.Id, 0, 0, TileCount + 1);
 
-		Assert.False(result);
+		Assert.False(result.Success);
+		Assert.Equal(UpdateTileError.TileIndexOutOfRange, result.Error);
 		Assert.Equal((byte)0, tilemap.Map[0, 0]);
 	}
 
@@ -162,7 +167,7 @@ public class UpdateTileApplicationTests
 
 		var result = await application.UpdateTile(tilemap.Id, 0, 0, 1);
 
-		Assert.True(result);
+		Assert.True(result.Success);
 		Assert.Equal(1, repository.SaveCount);
 	}
 
@@ -175,12 +180,13 @@ public class UpdateTileApplicationTests
 
 		var result = await application.UpdateTile(99, 0, 0, 1);
 
-		Assert.False(result);
+		Assert.False(result.Success);
+		Assert.Equal(UpdateTileError.TilemapNotFound, result.Error);
 		Assert.Equal(0, repository.SaveCount);
 	}
 
 	[Fact]
-	public async Task UpdateTile_WhenDomainRejectsTheUpdate_DoesNotSaveChanges()
+	public async Task UpdateTile_WhenCoordinatesAreOutsideMap_DoesNotSaveChanges()
 	{
 		var tilemap = CreateTilemap();
 		var repository = new InMemoryTilemapRepository(tilemap);
@@ -188,7 +194,8 @@ public class UpdateTileApplicationTests
 
 		var result = await application.UpdateTile(tilemap.Id, 99, 0, 1);
 
-		Assert.False(result);
+		Assert.False(result.Success);
+		Assert.Equal(UpdateTileError.OutOfBounds, result.Error);
 		Assert.Equal(0, repository.SaveCount);
 	}
 }

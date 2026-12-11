@@ -7,6 +7,7 @@ using System.Text.Json;
 using Tilemgr.Application;
 using Tilemgr.Infra;
 using Tilemgr.Presentation.DTO;
+using Tilemgr.Presentation.Errors;
 using Tilemgr.Presentation.Export;
 using Tilemgr.Presentation.Hubs;
 using Tilemgr.Presentation.Swagger;
@@ -47,6 +48,23 @@ builder.Services.AddScoped<DeleteTilemapApplication>();
 builder.Services.AddScoped<UpdateTileApplication>();
 builder.Services.AddSignalR();
 
+builder.Services.AddProblemDetails(options =>
+{
+	options.CustomizeProblemDetails = context =>
+	{
+		// Framework-generated failures (unhandled exceptions, binding errors, status
+		// code pages) bypass the endpoint helpers, so tag them here too.
+		if (context.ProblemDetails.Status is >= 500)
+		{
+			context.ProblemDetails.Extensions.TryAdd("code", ApiErrorCodes.InternalError);
+		}
+		else if (context.ProblemDetails.Status == 400)
+		{
+			context.ProblemDetails.Extensions.TryAdd("code", ApiErrorCodes.ValidationError);
+		}
+	};
+});
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -85,6 +103,7 @@ var exportJsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 
 Directory.CreateDirectory(uploadsPath);
 
+app.UseExceptionHandler();
 app.UseCors("Frontend");
 
 app.UseSwagger();
@@ -107,14 +126,23 @@ app.MapPost("/tilemaps", async (
 	[FromForm] CreateTilemapRequest request,
 	CreateTilemapApplication createTilemap) =>
 {
+	if (ValidateCreateTilemap(request) is { Count: > 0 } errors)
+	{
+		return ApiProblem.Validation(errors);
+	}
+
 	if (request.Tileset is null || request.Tileset.Length == 0)
 	{
-		return Results.BadRequest();
+		return ApiProblem.Create(
+			StatusCodes.Status400BadRequest,
+			ApiErrorCodes.TilesetRequired,
+			"Tileset required",
+			"A tileset PNG image is required.");
 	}
 
 	await using var tilesetImage = request.Tileset.OpenReadStream();
 
-	var tilemap = await createTilemap.CreateTilemap(
+	var result = await createTilemap.CreateTilemap(
 		request.TileWidth,
 		request.TileHeight,
 		request.Title,
@@ -122,9 +150,9 @@ app.MapPost("/tilemaps", async (
 		request.MapHeight,
 		tilesetImage);
 
-	return tilemap is null
-		? Results.BadRequest()
-		: Results.Created($"/tilemap/{tilemap.Id}", TilemapResponse.From(tilemap));
+	return result.IsSuccess
+		? Results.Created($"/tilemap/{result.Tilemap!.Id}", TilemapResponse.From(result.Tilemap))
+		: CreateTilemapProblem(result.Error!.Value);
 })
 .WithName("CreateTilemap")
 .WithTags("Tilemaps")
@@ -132,7 +160,7 @@ app.MapPost("/tilemaps", async (
 .WithDescription("Uploads a tileset image and creates a new tilemap with an empty map.")
 .Accepts<CreateTilemapRequest>("multipart/form-data")
 .Produces<TilemapResponse>(StatusCodes.Status201Created)
-.Produces(StatusCodes.Status400BadRequest)
+.ProducesProblem(StatusCodes.Status400BadRequest)
 .DisableAntiforgery();
 
 app.MapGet("/tilemaps", async (ListTilemapsApplication listTilemaps) =>
@@ -151,7 +179,7 @@ app.MapGet("/tilemaps/{id:int}", async (int id, GetTilemapApplication getTilemap
 	var tilemap = await getTilemap.GetById(id);
 
 	return tilemap is null
-		? Results.NotFound()
+		? TilemapNotFound(id)
 		: Results.Ok(TilemapResponse.From(tilemap));
 })
 .WithName("GetTilemap")
@@ -159,15 +187,33 @@ app.MapGet("/tilemaps/{id:int}", async (int id, GetTilemapApplication getTilemap
 .WithSummary("Get a tilemap")
 .WithDescription("Returns a single tilemap and its tiles encoded as run-length pairs.")
 .Produces<TilemapResponse>(StatusCodes.Status200OK)
-.Produces(StatusCodes.Status404NotFound);
+.ProducesProblem(StatusCodes.Status404NotFound);
 
-app.MapGet("/tilemaps/{id:int}/export", async (int id, ExportTilemapApplication exportTilemap) =>
+app.MapGet("/tilemaps/{id:int}/export", async (
+	int id,
+	ExportTilemapApplication exportTilemap,
+	ILogger<Program> logger) =>
 {
-	var export = await exportTilemap.ExportTilemap(id);
+	TilemapExport? export;
+
+	try
+	{
+		export = await exportTilemap.ExportTilemap(id);
+	}
+	catch (TilesetMissingException exception)
+	{
+		logger.LogError(exception, "Export of tilemap {TilemapId} failed: tileset is missing.", id);
+
+		return ApiProblem.Create(
+			StatusCodes.Status500InternalServerError,
+			ApiErrorCodes.TilemapTilesetMissing,
+			"Tileset unavailable",
+			"The stored tileset image for this tilemap is missing.");
+	}
 
 	if (export is null)
 	{
-		return Results.NotFound();
+		return TilemapNotFound(id);
 	}
 
 	await using var tileset = export.Tileset;
@@ -193,23 +239,102 @@ app.MapGet("/tilemaps/{id:int}/export", async (int id, ExportTilemapApplication 
 .WithSummary("Export a tilemap")
 .WithDescription("Downloads the tilemap as a ZIP archive containing the manifest and tileset image.")
 .Produces(StatusCodes.Status200OK, contentType: "application/zip")
-.Produces(StatusCodes.Status404NotFound)
+.ProducesProblem(StatusCodes.Status404NotFound)
+.ProducesProblem(StatusCodes.Status500InternalServerError)
 .WithMetadata(new ZipDownloadResponse());
 
 app.MapDelete("/tilemaps/{id:int}", async (int id, DeleteTilemapApplication deleteTilemap) =>
 {
 	return await deleteTilemap.DeleteTilemap(id)
 		? Results.NoContent()
-		: Results.NotFound();
+		: TilemapNotFound(id);
 })
 .WithName("DeleteTilemap")
 .WithTags("Tilemaps")
 .WithSummary("Delete a tilemap")
 .WithDescription("Deletes a tilemap and its stored tileset image.")
 .Produces(StatusCodes.Status204NoContent)
-.Produces(StatusCodes.Status404NotFound);
+.ProducesProblem(StatusCodes.Status404NotFound);
 
 app.Run();
+
+static IResult TilemapNotFound(int id) =>
+	ApiProblem.Create(
+		StatusCodes.Status404NotFound,
+		ApiErrorCodes.TilemapNotFound,
+		"Tilemap not found",
+		$"Tilemap {id} does not exist.");
+
+static IResult CreateTilemapProblem(CreateTilemapError error) => error switch
+{
+	CreateTilemapError.InvalidTileSize => ApiProblem.Create(
+		StatusCodes.Status400BadRequest,
+		ApiErrorCodes.InvalidTileSize,
+		"Invalid tile size",
+		"Tile width and height must be greater than zero."),
+	CreateTilemapError.InvalidMapSize => ApiProblem.Create(
+		StatusCodes.Status400BadRequest,
+		ApiErrorCodes.InvalidMapSize,
+		"Invalid map size",
+		"Map width and height must be greater than zero."),
+	CreateTilemapError.InvalidTitle => ApiProblem.Create(
+		StatusCodes.Status400BadRequest,
+		ApiErrorCodes.InvalidTitle,
+		"Invalid title",
+		"Title must contain at least one non-whitespace character."),
+	CreateTilemapError.TilesetImageUnreadable => ApiProblem.Create(
+		StatusCodes.Status400BadRequest,
+		ApiErrorCodes.TilesetInvalidImage,
+		"Invalid tileset image",
+		"The tileset must be a valid PNG image."),
+	CreateTilemapError.TilesetHasNoTiles => ApiProblem.Create(
+		StatusCodes.Status400BadRequest,
+		ApiErrorCodes.TilesetNoTiles,
+		"Tileset has no tiles",
+		"The tileset image is too small for the requested tile size."),
+	CreateTilemapError.TilesetHasTooManyTiles => ApiProblem.Create(
+		StatusCodes.Status400BadRequest,
+		ApiErrorCodes.TilesetTooManyTiles,
+		"Tileset has too many tiles",
+		$"The tileset contains more than {byte.MaxValue} tiles. Use a smaller image or larger tiles."),
+	_ => throw new ArgumentOutOfRangeException(nameof(error), error, null),
+};
+
+static Dictionary<string, string[]> ValidateCreateTilemap(CreateTilemapRequest request)
+{
+	var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
+
+	if (request.TileWidth <= 0)
+	{
+		errors["tileWidth"] = ["Tile width must be greater than zero."];
+	}
+
+	if (request.TileHeight <= 0)
+	{
+		errors["tileHeight"] = ["Tile height must be greater than zero."];
+	}
+
+	if (request.MapWidth <= 0)
+	{
+		errors["mapWidth"] = ["Map width must be greater than zero."];
+	}
+
+	if (request.MapHeight <= 0)
+	{
+		errors["mapHeight"] = ["Map height must be greater than zero."];
+	}
+
+	if (string.IsNullOrWhiteSpace(request.Title))
+	{
+		errors["title"] = ["Title is required."];
+	}
+	else if (request.Title.Length > 200)
+	{
+		errors["title"] = ["Title must be 200 characters or fewer."];
+	}
+
+	return errors;
+}
 
 static string ToFileName(string title)
 {

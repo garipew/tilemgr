@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.SignalR;
 using Tilemgr.Application;
 using Tilemgr.Presentation.DTO;
+using Tilemgr.Presentation.Errors;
 
 namespace Tilemgr.Presentation.Hubs;
 
@@ -21,7 +22,8 @@ public class TilemapHub(
 
 		if (tilemap is null)
 		{
-			throw new HubException($"Tilemap {id} does not exist.");
+			throw new HubException(
+				$"{ApiErrorCodes.TilemapNotFound}: Tilemap {id} does not exist.");
 		}
 
 		// A connection edits one tilemap at a time, so drop any previous membership.
@@ -40,11 +42,30 @@ public class TilemapHub(
 	{
 		if (!Context.Items.TryGetValue(TilemapIdItem, out var current) || current is not int id)
 		{
-			throw new HubException("Join a tilemap before updating tiles.");
+			throw new HubException(
+				$"{ApiErrorCodes.NotJoined}: Join a tilemap before updating tiles.");
 		}
 
-		if (!await updateTile.UpdateTile(id, x, y, tile))
+		var result = await updateTile.UpdateTile(id, x, y, tile);
+
+		if (!result.Success)
 		{
+			// A bad tile edit is not fatal to the connection: tell the caller so it can
+			// revert its optimistic update, and leave the rest of the map untouched.
+			var (code, detail) = result.Error switch
+			{
+				UpdateTileError.TilemapNotFound => (
+					ApiErrorCodes.TilemapNotFound,
+					$"Tilemap {id} does not exist."),
+				UpdateTileError.OutOfBounds => (
+					ApiErrorCodes.TileOutOfBounds,
+					$"Tile ({x}, {y}) is outside the map."),
+				_ => (
+					ApiErrorCodes.TileIndexOutOfRange,
+					$"Tile index {tile} is larger than the tileset."),
+			};
+
+			await Clients.Caller.TileUpdateRejected(code, x, y, detail);
 			return;
 		}
 

@@ -5,6 +5,16 @@ namespace Tilemgr.Domain;
 /// </summary>
 public readonly record struct TileRun(byte Count, byte Tile);
 
+/// <summary>
+/// Result of attempting to write a tile into a map.
+/// </summary>
+public enum TileUpdateOutcome
+{
+	Updated,
+	OutOfBounds,
+	TileIndexOutOfRange,
+}
+
 public class Tilemap
 {
 	public int Id { get; set; }
@@ -16,14 +26,14 @@ public class Tilemap
 	public byte[,] Map { get; set; } = null!;
 	public string TilesetPath { get; set; } = null!;
 
-	public bool UpdateTile(int x, int y, byte tile) {
-		if (x < 0 || y < 0) return false;
-		if (y >= Map.GetLength(0)) return false;
-		if (x >= Map.GetLength(1)) return false;
+	public TileUpdateOutcome UpdateTile(int x, int y, byte tile) {
+		if (x < 0 || y < 0) return TileUpdateOutcome.OutOfBounds;
+		if (y >= Map.GetLength(0)) return TileUpdateOutcome.OutOfBounds;
+		if (x >= Map.GetLength(1)) return TileUpdateOutcome.OutOfBounds;
 		// TileCount + sentinel for no tile
-		if (tile > TileCount) return false;
+		if (tile > TileCount) return TileUpdateOutcome.TileIndexOutOfRange;
 		Map[y,x] = tile;
-		return true;
+		return TileUpdateOutcome.Updated;
 	}
 
 	public void Rename(string newTitle) {

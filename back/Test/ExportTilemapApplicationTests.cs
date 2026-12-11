@@ -65,14 +65,14 @@ public class ExportTilemapApplicationTests
 	}
 
 	[Fact]
-	public async Task ExportTilemap_WhenTilesetIsMissing_Throws()
+	public async Task ExportTilemap_WhenTilesetIsMissing_ThrowsTilesetMissingException()
 	{
 		var storage = new InMemoryImageStorage();
 		var application = new ExportTilemapApplication(
 			new InMemoryTilemapRepository(CreateTilemap(1, "/uploads/tilesets/missing.png")),
 			storage);
 
-		await Assert.ThrowsAsync<InvalidOperationException>(
+		await Assert.ThrowsAsync<TilesetMissingException>(
 			() => application.ExportTilemap(1));
 	}
 }
