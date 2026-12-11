@@ -1,34 +1,34 @@
 const PACKS = {
 	meadow: {
 		image: "/tilesets/meadow.png",
-		tileWid: 16,
-		tileHei: 16,
+		tileWidth: 16,
+		tileHeight: 16,
 		name: "Meadow",
 	},
 	dungeon: {
 		image: "/tilesets/dungeon.png",
-		tileWid: 16,
-		tileHei: 16,
+		tileWidth: 16,
+		tileHeight: 16,
 		name: "Dungeon",
 	},
 	space: {
 		image: "/tilesets/space.png",
-		tileWid: 16,
-		tileHei: 16,
+		tileWidth: 16,
+		tileHeight: 16,
 		name: "Space Station",
 	},
 };
 
-const CUSTOM_NAME = "Custom Project";
+const CUSTOM_NAME = "Custom Tilemap";
 
-const form = document.getElementById("project-form");
-const nameInput = document.getElementById("project-name");
+const form = document.getElementById("tilemap-form");
+const titleInput = document.getElementById("tilemap-title");
 const customFields = document.getElementById("custom-fields");
 const errorBox = document.getElementById("form-error");
 const submitButton = document.getElementById("submit-btn");
 const radios = document.querySelectorAll('input[name="starter"]');
 
-let suggestedName = nameInput.value;
+let suggestedName = titleInput.value;
 let submitting = false;
 
 function getStarter() {
@@ -49,7 +49,7 @@ function clearError() {
 function setSubmitting(value) {
 	submitting = value;
 	submitButton.disabled = value;
-	submitButton.textContent = value ? "Creating…" : "Create project";
+	submitButton.textContent = value ? "Creating…" : "Create tilemap";
 	form.setAttribute("aria-busy", value ? "true" : "false");
 }
 
@@ -66,22 +66,43 @@ function updateStarter() {
 	customFields.disabled = !custom;
 
 	const nextName = pack == null ? CUSTOM_NAME : pack.name;
-	if(nameInput.value.trim() === "" || nameInput.value === suggestedName) {
-		nameInput.value = nextName;
+	if(titleInput.value.trim() === "" || titleInput.value === suggestedName) {
+		titleInput.value = nextName;
 	}
 	suggestedName = nextName;
 
 	clearError();
 }
 
-async function createProject(event) {
+async function readProblem(response) {
+	const text = await response.text();
+	let problem = null;
+
+	try {
+		problem = JSON.parse(text);
+	} catch {
+		return text.trim() || `The request failed (${response.status}).`;
+	}
+
+	if(problem.errors != null) {
+		for(const value of Object.values(problem.errors)) {
+			if(Array.isArray(value) && value.length > 0) {
+				return value[0];
+			}
+		}
+	}
+
+	return problem.detail || problem.title || `The request failed (${response.status}).`;
+}
+
+async function createTilemap(event) {
 	event.preventDefault();
 	if(submitting) {
 		return;
 	}
 	clearError();
 
-	nameInput.value = nameInput.value.trim();
+	titleInput.value = titleInput.value.trim();
 	if(!form.reportValidity()) {
 		return;
 	}
@@ -99,28 +120,25 @@ async function createProject(event) {
 				throw new Error("Could not load the starter tileset.");
 			}
 			const blob = await imageResponse.blob();
-			data.append("image", new File([blob], `${starter}.png`, { type: "image/png" }));
-			data.set("t_wid", String(pack.tileWid));
-			data.set("t_hei", String(pack.tileHei));
+			data.append("tileset", new File([blob], `${starter}.png`, { type: "image/png" }));
+			data.set("tileWidth", String(pack.tileWidth));
+			data.set("tileHeight", String(pack.tileHeight));
 		}
 
-		const response = await fetch(form.action, {
+		const response = await fetch(apiUrl("/tilemaps"), {
 			method: "POST",
 			body: data,
 		});
 
 		if(!response.ok) {
-			const message = (await response.text()).trim();
-			throw new Error(message || "The project could not be created.");
-		}
-		if(!response.redirected) {
-			throw new Error("A project with that name already exists. Try a different name.");
+			throw new Error(await readProblem(response));
 		}
 
-		window.location.assign(response.url);
+		const tilemap = await response.json();
+		window.location.assign(`/tilemaps/${tilemap.id}`);
 	} catch(error) {
 		setSubmitting(false);
-		showError(error.message || "The project could not be created.");
+		showError(error.message || "The tilemap could not be created.");
 	}
 }
 
@@ -128,7 +146,7 @@ for(const radio of radios) {
 	radio.addEventListener("change", updateStarter);
 }
 
-nameInput.addEventListener("input", clearError);
-form.addEventListener("submit", createProject);
+titleInput.addEventListener("input", clearError);
+form.addEventListener("submit", createTilemap);
 
 updateStarter();

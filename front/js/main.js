@@ -1,11 +1,9 @@
-viewport.style.cursor = "pointer";
-palette.style.cursor = "pointer";
+const viewport = document.getElementById("viewport");
+const palette = document.getElementById("palette");
 const tilemap_canvas = new Canvas(viewport.getContext("2d"));
 const palette_canvas = new PaletteWindow(palette.getContext("2d"), document.getElementById("sidebar"), document.querySelector("main"));
 
 let mouse = {down: false, grab: null}
-let stage = 0
-
 let erase = false
 let scroll = false;
 viewport.addEventListener("contextmenu", (e) => {
@@ -72,6 +70,9 @@ viewport.addEventListener("wheel", (e) => {
 })
 
 palette.addEventListener("mousedown", (e) => {
+	if(palette_canvas.cam == null) {
+		return;
+	}
 	const tile = palette_canvas.get_tile_pos(e.clientX, e.clientY);
 
 	const idx = tile.x + tile.y * palette_canvas.cam.cols;
@@ -91,10 +92,6 @@ palette.addEventListener("wheel", (e) => {
 		scroll = 0.5;
 	}
 	palette_canvas.scroll_vertical(scroll);
-})
-
-Connection.ws.addEventListener("message", (event) => {
-	Parser.parse(event.data);
 })
 
 const splitter = document.getElementById("splitter");
@@ -153,27 +150,19 @@ window.addEventListener("blur", () => {
 	document.body.style.userSelect = "";
 });
 
-async function load_project_title() {
-	const title = document.getElementById("project-title");
-	try {
-		const response = await fetch("/projects/list");
-		if(!response.ok) {
-			throw new Error(`HTTP error! status: ${response.status}`);
-		}
-
-		const list = await response.json();
-		const current = location.pathname.replace(/\/$/, "");
-		const project = list.find((p) => p.path === current);
-
-		if(project) {
-			title.textContent = project.name;
-			document.title = `${project.name} - Tilemap Editor`;
-		} else {
-			title.textContent = "Untitled Project";
-		}
-	} catch {
-		title.textContent = "Untitled Project";
-	}
+function getTilemapId() {
+	const match = location.pathname.match(/\/tilemaps\/(\d+)\/?$/);
+	return match == null ? null : Number(match[1]);
 }
 
-load_project_title();
+const tilemapId = getTilemapId();
+
+if(tilemapId == null) {
+	document.getElementById("tilemap-title").textContent = "Tilemap not found";
+} else {
+	document.getElementById("export-btn").href = apiUrl(`/tilemaps/${tilemapId}/export`);
+	Connection.connect(tilemapId).catch((error) => {
+		console.error("Could not connect to the tilemap hub.", error);
+		document.getElementById("tilemap-title").textContent = "Connection failed";
+	});
+}

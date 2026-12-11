@@ -1,59 +1,72 @@
 class Parser {
-	static stage = 0;
+	/**
+	 * Expands the API's run-length pairs into a row-major map.
+	 * Runs are { count, tile } objects in row-major order.
+	 */
+	static decompress(runs, width, height) {
+		const map = Array.from({ length: height }, () => new Uint8Array(width));
+		let x = 0;
+		let y = 0;
 
-	static decompress(compressed) {
-		let prologue = compressed.indexOf("\n".charCodeAt(0));
-		prologue++;
-		const header = new TextDecoder("latin1").decode(compressed.slice(0, prologue));
-		const [width,height] = header.split(" ").map(Number);
-		const decompressed = Array.from({ length: height }, () => new Uint8Array(width));
-		let repeats = 0;
-		let element = 0;
-		let wid = 0;
-		let hei = 0;
-		for (let i = prologue; i + 1 < compressed.length; i += 2) {
-			repeats = compressed[i];
-			element = compressed[i + 1];
-			for (let j = 0; j < repeats; j++) {
-				decompressed[hei][wid] = element;
-				wid += 1;
-				if (wid >= width) {
-					wid = 0;
-					hei += 1;
-				}
-				if (hei >= height) {
-					return decompressed;
+		for(const run of runs) {
+			for(let i = 0; i < run.count; i++) {
+				map[y][x] = run.tile;
+				x++;
+				if(x >= width) {
+					x = 0;
+					y++;
+					if(y >= height) {
+						return map;
+					}
 				}
 			}
 		}
-		return decompressed;
+
+		return map;
 	}
 
-	static parse(msg) {
-		var update = JSON.parse(msg)
-		switch(stage){
-		case 0:
-			let compressed = new Uint8Array(update.compressed);
-			tilemap_canvas.restore(update, Parser.decompress(compressed));
-			stage++;
-			break
-		case 1:
-			Canvas.load_atlas(update);
-			Canvas.atlas.onload = () => {
-				palette_canvas.gen_selectormap(Canvas.frames.length);
-				tilemap_canvas.clear();
-				tilemap_canvas.draw();
-				palette_canvas.clear();
-				palette_canvas.draw();
-			}
-			stage++;
-			break;
-		default:
-			tilemap_canvas.update(update.x, update.y, update.tile);
-			tilemap_canvas.clear();
-			tilemap_canvas.draw();
-			palette_canvas.clear();
-			palette_canvas.draw();
+	static setTitle(title) {
+		document.title = `${title} - Tilemap Editor`;
+		const heading = document.getElementById("tilemap-title");
+		if(heading != null) {
+			heading.textContent = title;
 		}
+	}
+
+	static redraw() {
+		tilemap_canvas.clear();
+		tilemap_canvas.draw();
+		palette_canvas.clear();
+		palette_canvas.draw();
+	}
+
+	static async load(tilemap) {
+		tilemap_canvas.restore(tilemap);
+		Parser.setTitle(tilemap.title);
+
+		try {
+			await Canvas.load_tileset(
+				apiUrl(tilemap.tilesetPath),
+				tilemap.tileWidth,
+				tilemap.tileHeight,
+				tilemap.tileCount
+			);
+		} catch(error) {
+			console.error("Could not load the tileset image.", error);
+			Parser.redraw();
+			return;
+		}
+
+		palette_canvas.gen_selectormap(tilemap.tileCount);
+		Parser.redraw();
+	}
+
+	static update(x, y, tile) {
+		tilemap_canvas.update(x, y, tile);
+		Parser.redraw();
+	}
+
+	static reject(code, x, y, detail) {
+		console.warn(`Tile update rejected (${code}) at (${x}, ${y}): ${detail}`);
 	}
 }

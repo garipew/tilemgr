@@ -153,6 +153,10 @@ class PaletteWindow extends Canvas{
 	}
 	
 	draw() {
+		if(this.cam == null || this.map == null) {
+			return;
+		}
+
 		super.draw();
 
 		const selected = {

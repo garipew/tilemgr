@@ -5,7 +5,9 @@ function cssColor(name) {
 class Canvas {
 	static BACKGROUND = cssColor("--canvas-bg");
 	static atlas = new Image();
-	static frames = null;
+	static frames = [];
+	static tileCount = 0;
+	static ready = false;
 	static wid;
 	static hei;
 	ctx;
@@ -19,6 +21,9 @@ class Canvas {
 	}
 
 	scroll_vertical(value) {
+		if(this.cam == null) {
+			return;
+		}
 		this.cam.y += value;
 		const max = Math.max(0, this.rows - this.cam.rows);
 		this.cam.y = Math.min(Math.max(this.cam.y, 0), max);
@@ -27,6 +32,9 @@ class Canvas {
 	}
 
 	scroll_horizontal(value) {
+		if(this.cam == null) {
+			return;
+		}
 		this.cam.x += value;
 		const max = Math.max(0, this.cols - this.cam.cols);
 		this.cam.x = Math.min(Math.max(this.cam.x, 0), max);
@@ -35,6 +43,9 @@ class Canvas {
 	}
 
 	zoom(ratio) {
+		if(this.cam == null) {
+			return;
+		}
 		this.cam.zoom(ratio);
 		if(this.cam.cols > this.cols) {
 			this.cam.cols = this.cols;
@@ -48,24 +59,57 @@ class Canvas {
 		this.draw();
 	}
 
-	restore(canvas, decompressed) {
-		this.cols = canvas.Wid
-		this.rows = canvas.Hei
+	restore(tilemap) {
+		this.cols = tilemap.mapWidth;
+		this.rows = tilemap.mapHeight;
 
-		Canvas.wid = canvas.TileWid;
-		Canvas.hei = canvas.TileHei;
+		Canvas.wid = tilemap.tileWidth;
+		Canvas.hei = tilemap.tileHeight;
+		Canvas.tileCount = tilemap.tileCount;
 
 		this.cam = new Camera(Math.min(this.cols, 20), Math.min(this.rows, 20));
 
-		this.map = decompressed;
+		this.map = Parser.decompress(tilemap.map, this.cols, this.rows);
 
 		this.ctx.canvas.width = Canvas.wid * this.cam.cols;
 		this.ctx.canvas.height = Canvas.hei * this.cam.rows;
 	}
 
-	static load_atlas(msg) {
-		Canvas.frames = msg.frames.slice()
-		Canvas.atlas.src = "/" + msg.ImgPath
+	static async load_tileset(url, tileWidth, tileHeight, tileCount) {
+		Canvas.ready = false;
+		Canvas.wid = tileWidth;
+		Canvas.hei = tileHeight;
+		Canvas.tileCount = tileCount;
+
+		const atlas = new Image();
+		atlas.src = url;
+
+		await new Promise((resolve, reject) => {
+			if(atlas.complete) {
+				if(atlas.naturalWidth > 0) {
+					resolve();
+				} else {
+					reject(new Error(`Could not load ${url}`));
+				}
+				return;
+			}
+			atlas.onload = resolve;
+			atlas.onerror = () => reject(new Error(`Could not load ${url}`));
+		});
+
+		const cols = Math.max(1, Math.floor(atlas.naturalWidth / tileWidth));
+		const frames = [];
+
+		for(let i = 0; i < tileCount; i++) {
+			frames.push({
+				x: (i % cols) * tileWidth,
+				y: Math.floor(i / cols) * tileHeight
+			});
+		}
+
+		Canvas.atlas = atlas;
+		Canvas.frames = frames;
+		Canvas.ready = true;
 	}
 
 	update(x, y, tile) {
@@ -78,7 +122,10 @@ class Canvas {
 		if(y < 0 || y >= this.rows) {
 			return;
 		}
-		if(tile < 0 || tile > Canvas.frames.length) {
+		if(tile < 0 || tile > Canvas.tileCount) {
+			return;
+		}
+		if(this.map == null) {
 			return;
 		}
 		this.map[y][x] = tile;
@@ -90,7 +137,7 @@ class Canvas {
 	}
 
 	draw() {
-		if(this.map == null) {
+		if(this.map == null || !Canvas.ready || this.cam == null) {
 			return;
 		}
 		const start_row = Math.floor(this.cam.y);

@@ -3,20 +3,20 @@
 	<head>
 		<meta charset="UTF-8">
 		<meta name="viewport" content="width=device-width, initial-scale=1">
-		<title>Create Project</title>
-		<link rel="stylesheet" href="/css/new_project.css">
+		<title>Create Tilemap</title>
+		<link rel="stylesheet" href="/css/new_tilemap.css">
 	</head>
 	<body>
 		<header class="topbar">
 			<div class="topbar-actions">
 				<a href="/" class="btn">Home</a>
 			</div>
-			<h1 class="topbar-title">Create Project</h1>
+			<h1 class="topbar-title">Create Tilemap</h1>
 		</header>
 		<div class="container card">
-			<form id="project-form" action="/projects/new" method="post" enctype="multipart/form-data">
+			<form id="tilemap-form" action="/tilemaps" method="post" enctype="multipart/form-data">
 				<section class="section">
-					<h2>Tile packs</h2>
+					<h2>Tilesets</h2>
 					<p class="hint">Pick a ready-to-use tileset, or bring your own.</p>
 					<div class="pack-grid">
 						<label class="pack">
@@ -65,19 +65,19 @@
 				</section>
 
 				<section class="section">
-					<h2>Project</h2>
+					<h2>Tilemap</h2>
 					<label class="field">
-						Project name
-						<input id="project-name" name="name" value="Meadow" required>
+						Tilemap name
+						<input id="tilemap-title" name="title" value="Meadow" maxlength="200" required>
 					</label>
 					<div class="row">
 						<label class="field">
 							Columns (tiles)
-							<input name="wid" type="number" value="10" min="1" required>
+							<input name="mapWidth" type="number" value="10" min="1" required>
 						</label>
 						<label class="field">
 							Rows (tiles)
-							<input name="hei" type="number" value="10" min="1" required>
+							<input name="mapHeight" type="number" value="10" min="1" required>
 						</label>
 					</div>
 				</section>
@@ -86,26 +86,28 @@
 					<legend>Custom tileset</legend>
 					<label class="field">
 						Tileset image (PNG)
-						<input id="image" name="image" type="file" accept="image/png" required>
+						<input id="tileset" name="tileset" type="file" accept="image/png" required>
 					</label>
 					<p class="hint">The image dimensions should be a multiple of the tile size.</p>
 					<div class="row">
 						<label class="field">
 							Tile width (px)
-							<input name="t_wid" type="number" value="16" min="1" required>
+							<input name="tileWidth" type="number" value="16" min="1" required>
 						</label>
 						<label class="field">
 							Tile height (px)
-							<input name="t_hei" type="number" value="16" min="1" required>
+							<input name="tileHeight" type="number" value="16" min="1" required>
 						</label>
 					</div>
 				</fieldset>
 
 				<div id="form-error" class="error" role="alert" hidden></div>
 
-				<button id="submit-btn" type="submit" class="btn">Create project</button>
+				<button id="submit-btn" type="submit" class="btn">Create tilemap</button>
 			</form>
 		</div>
-		<script src="/js/new_project.js" defer></script>
+		<script src="/js/config.js"></script>
+		<script src="/js/api.js"></script>
+		<script src="/js/new_tilemap.js" defer></script>
 	</body>
 </html>
