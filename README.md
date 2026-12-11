@@ -8,74 +8,137 @@
 
 ## About
 
-Tilemgr is a real-time collaborative tilemap editor. Create projects, edit together with other users and export them.
+Tilemgr is a real-time collaborative tilemap editor. Create projects, edit together with other users, and export them.
 
-Tilemgr is a web project built to explore the most popular technologies on the .NET ecosystem. It is built on a `RESTful API` architecture and provides `CRUD` functionality.
+The app is split into two independently deployable services that only talk to each other over HTTP and SignalR:
+
+- **`front/`** — a static site (plain HTML/CSS/vanilla JS, no build step) served by nginx.
+- **`back/`** — an ASP.NET Core (.NET 9) API backed by PostgreSQL (EF Core). It serves the REST API, the SignalR hub, Swagger/OpenAPI docs, and the uploaded tileset images.
+
+Either side can be built, deployed, and hosted on its own origin. They are wired together purely through configuration:
+
+- The front-end needs to know where the back-end lives (`API_BASE_URL` + `HUB_PATH`). At container start, an entrypoint script generates `js/config.js` from those variables, so pointing the front-end at a new back-end is a restart, not a rebuild.
+- The back-end needs to know which front-end origin to allow through CORS (`FRONT_ORIGIN`).
 
 The app leverages the following technologies:
 
-- C#, .NET Core, ASP.NET Core
-- EntityFramework Core (EF Core), LINQ
-- WebSockets
+- C#, .NET 9, ASP.NET Core (minimal APIs)
+- SignalR for real-time collaboration (the hub runs over the WebSocket transport, with automatic fallback and reconnection)
+- EntityFramework Core (EF Core), LINQ, Npgsql
 - PostgreSQL
-- Docker
+- OpenAPI/Swagger (Swashbuckle)
+- nginx (front-end hosting), Docker
 
 ## Getting started
+
 ### 1. Clone the repo
-```
+
+```bash
 git clone https://github.com/garipew/tilemgr
 cd tilemgr
 ```
 
-### 2. Run it with Docker (Recommended)
-Make sure you have Docker installed, then run:
+### 2. Run the back-end with Docker
+
 ```bash
-docker compose up
+cd back
+docker compose up --build
 ```
 
-### 3. Run it locally (Without Docker)
-Ensure you have the .NET 9.0 SDK installed and your database is properly configured.
-```
-dotnet restore
-dotnet ef database update
-dotnet run
+This starts PostgreSQL, applies the EF Core migrations (the `migrate` service retries until the database is up), and serves the API on <http://localhost:5273>.
+
+### 3. Run the front-end with Docker
+
+In a second terminal:
+
+```bash
+cd front
+docker compose up --build
 ```
 
-Then open the application on `http://localhost:5273` in your browser.
+Then open the application on <http://localhost:8080> in your browser.
+
+Interactive API documentation is available at <http://localhost:5273/swagger>.
+
+The defaults assume both services run on `localhost` (front-end on `:8080`, back-end on `:5273`). If you host them on different origins, set `FRONT_ORIGIN` on the back-end and `API_BASE_URL` on the front-end so they point at each other — see [Configuration](#configuration).
+
+### Running locally without Docker
+
+**Back-end** — requires the .NET 9 SDK and a reachable PostgreSQL. Point `ConnectionStrings__TilemgrContext` at your database (or edit `appsettings.json`), then from `back/`:
+
+```bash
+dotnet tool install --global dotnet-ef --version 9.*   # once, if the tool is missing
+dotnet ef database update --project Infra --startup-project Presentation --context TilemgrDbContext
+ASPNETCORE_URLS=http://localhost:5273 dotnet run --project Presentation --no-launch-profile
+```
+
+**Front-end** — it is just static files; serve `front/` with any static server. The committed `front/js/config.js` defaults to a back-end on `http://localhost:5273` for local development. Note the routes `/tilemaps`, `/tilemaps/new`, and `/tilemaps/{id}` rely on the fallback rules in `front/nginx.conf` (used by the Docker image), so a bare file server needs equivalent rewrites to those pages.
+
+## Configuration
+
+### Front-end (`front/compose.yaml`)
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `API_BASE_URL` | `http://localhost:5273` | URL the browser uses to reach the back-end API. Leave empty to keep requests on the front-end origin (e.g. behind a shared reverse proxy). |
+| `HUB_PATH` | `/hubs/tilemaps` | SignalR hub path on the API. |
+| `FRONT_PORT` | `8080` | Host port the site is published on. |
+| `FRONT_IMAGE` | `tilemgr-front:latest` | Image name/tag used by Compose. |
+
+`API_BASE_URL` and `HUB_PATH` are written into `js/config.js` when the container starts.
+
+### Back-end (`back/compose.yaml`)
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `FRONT_ORIGIN` | `http://localhost:8080` | Front-end origin allowed by CORS. Keep it in sync with where the front-end is actually served from. |
+| `DB_USER` / `DB_PASSWORD` | `tilemgr` / `tilemgr` | PostgreSQL credentials (also used to build the API's connection string). |
+
+## How real-time editing works
+
+Tile edits are pushed instantly to everyone editing the same tilemap via a SignalR hub at `/hubs/tilemaps` (back-end route, `HUB_PATH` on the front-end):
+
+- **Client → server:** `JoinTilemap(id)` when entering a tilemap, then `UpdateTile(x, y, tile)` for every tile change.
+- **Server → clients:**
+  - `TilemapState` — the full tilemap (including the run-length-encoded map) sent to the caller on join/rejoin.
+  - `TileUpdated(x, y, tile)` — broadcast to the tilemap's group, sender included.
+  - `TileUpdateRejected(code, x, y, detail)` — sent only to the caller when an edit is invalid (e.g. out of bounds), so the client can revert its optimistic update. `code` is a stable machine-readable error code like the REST API's ProblemDetails.
+- The connection reconnects automatically and rejoins the current tilemap.
+
+Everything else (creating, listing, fetching, deleting, exporting) goes through the REST API documented in Swagger at `/swagger`.
 
 ## Export format
 
-Tilemgr allows users to export projects to a custom binary format at any time. The structure of the binary file is:
+Exports are downloaded from `GET /tilemaps/{id}/export` as a ZIP archive named after the tilemap title (e.g. `<title>.zip`). It contains exactly two things:
 
-- **First line:** width and height as space-separated integers
-- **Remaining content:** the tilemap data compressed with RLE
+- **`tilemap.json`** — the manifest. It has the same shape as `GET /tilemaps/{id}`:
 
-The format was designed with the full cycle of the tool in mind. An editor is only useful if you can consume its output.
+  ```json
+  {
+    "id": 42,
+    "createdAt": "2026-12-11T10:00:00Z",
+    "title": "Dungeon level 1",
+    "tileWidth": 16,
+    "tileHeight": 16,
+    "tileCount": 128,
+    "mapWidth": 32,
+    "mapHeight": 24,
+    "tilesetPath": "tileset.png",
+    "map": [{ "count": 255, "tile": 0 }, { "count": 13, "tile": 7 }]
+  }
+  ```
+
+  - `map` is **run-length encoded**: `[{ "count": n, "tile": t }]` entries in row-major order. `count` is at most 255, `tile` is `0` for an empty cell or a 1-based index into the tileset. Expand the runs to recover the `mapWidth` × `mapHeight` grid.
+  - In the manifest, `tilesetPath` is the name of the tileset entry inside the archive (unlike the live API, where it is a `/uploads/tilesets/...` URL).
+
+- **The tileset image** (`tileset.png`, named after the stored file's extension) — the PNG uploaded at creation time, unchanged. Slice it into `tileWidth` × `tileHeight` tiles in row-major order; tile `1` is the top-left tile.
+
+So a consumer just unzips the archive, loads the image named by `tilesetPath`, expands the runs, and has the complete map plus its artwork. The format was designed with the full cycle of the tool in mind: an editor is only useful if you can consume its output.
 
 ## Contributing
 
-Issues and pull requests are welcomed.
+Issues and pull requests are welcomed. From `back/`, `dotnet test Test/Test.csproj` runs the back-end test suite.
 
 ## License
 
 This project is licensed under MIT license.
-
----
-
-## Changelog
-
-- Save on DB and unload project when last user disconnects ([commit](https://github.com/garipew/tilemgr/commit/0ec71553d0bc15f3630131291b981f36cdacfffe))
-- Share projects in-memory to reduce DB interactions ([commit](https://github.com/garipew/tilemgr/commit/689ad0d624f86faa1d5419ae09f367a580cacd92))
-- Redirect to new project at creation ([commit](https://github.com/garipew/tilemgr/commit/a450c6593d0e32cbc9f8cba9c0a0dab69be38453))
-- Add export route ([commit](https://github.com/garipew/tilemgr/commit/b8a9f40e72b541f265244fce125e308e29963b3e))
-- Add RLE compression of canvas([commit](https://github.com/garipew/tilemgr/commit/2f878aa989d5851451186e0692cd1f9d76f92b88))
-- Fix bug on selector, only works until specific height ([commit](https://github.com/garipew/tilemgr/commit/e984acbd3d63aef5a618b32ba26825f77e3981a5))
-- Use canvas as viewport ([commit](https://github.com/garipew/tilemgr/commit/439e8497fe1c73130cd3b2fed0f1d69011a2dc60))
-- Add zoom ([commit](https://github.com/garipew/tilemgr/commit/10c5996b82fa970b46db4b2e7b4263dae0ea91df))
-- Update editor page layout ([commit](https://github.com/garipew/tilemgr/commit/42762836b87240f87d0da56f9f620b3e8bbfcad9))
-- Modularize editor.js ([commit](https://github.com/garipew/tilemgr/commit/aaec265177cd5f4dbe04d652bfce45b422ef7fa8))
-- Update README, add roadmap([commit](https://github.com/garipew/tilemgr/commit/a57ce6344bc38e938586274174cac7b384e8654e))
-- Add EF Core ([commit](https://github.com/garipew/tilemgr/commit/4112eb6584e408a50b6049bdb7f4408d190e938c))
-- Update DB to PostgreSQL ([commit](https://github.com/garipew/tilemgr/commit/4b2d43e831ae45f7d0ee53d47aa98512dee00bdb))
-- Add Dockerfile and compose.yaml ([commit](https://github.com/garipew/tilemgr/commit/94a4708f15ea1cbb795ab2bf087a6a105676b608))
-- Add navigation on tilemap viewport ([commit](https://github.com/garipew/tilemgr/commit/b2dd009fe587099491bc114c67ef2d744d63fa80))
