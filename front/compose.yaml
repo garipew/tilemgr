@@ -1,0 +1,19 @@
+services:
+  front:
+    build:
+      context: .
+    image: ${FRONT_IMAGE:-tilemgr-front:latest}
+    restart: unless-stopped
+    # Keep this origin in sync with the back-end's Cors:AllowedOrigins setting.
+    ports:
+      - "${FRONT_PORT:-8080}:80"
+    environment:
+      # URL the browser uses to reach the back-end API.
+      API_BASE_URL: ${API_BASE_URL:-http://localhost:5273}
+      # SignalR hub path on the API.
+      HUB_PATH: ${HUB_PATH:-/hubs/tilemaps}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
