@@ -151,7 +151,7 @@ app.MapPost("/tilemaps", async (
 		tilesetImage);
 
 	return result.IsSuccess
-		? Results.Created($"/tilemap/{result.Tilemap!.Id}", TilemapResponse.From(result.Tilemap))
+		? Results.Created($"/tilemaps/{result.Tilemap!.Id}", TilemapResponse.From(result.Tilemap))
 		: CreateTilemapProblem(result.Error!.Value);
 })
 .WithName("CreateTilemap")
