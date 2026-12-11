@@ -6,7 +6,7 @@ namespace Tilemgr.Presentation.DTO;
 /// A run of consecutive equal tiles in row-major order.
 /// </summary>
 /// <param name="Count">Number of tiles in the run, capped at 255.</param>
-/// <param name="Tile">Zero-based tile index within the tileset. Zero is the empty tile.</param>
+/// <param name="Tile">One-based tile index within the tileset. Zero is the empty tile.</param>
 public sealed record TileRunResponse(int Count, int Tile);
 
 /// <summary>
