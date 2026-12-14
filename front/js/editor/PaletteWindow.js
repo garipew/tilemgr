@@ -4,6 +4,7 @@ class PaletteWindow extends Canvas{
 	static MIN_HEIGHT = 160;
 	static CORNERS = ["nw", "ne", "sw", "se"];
 	static TILE_SIZE = 64;
+	static PADDING = 1;
 	static SELECTION = cssColor("--selection");
 	tile_selected;
 	frame_count;
@@ -157,22 +158,44 @@ class PaletteWindow extends Canvas{
 			return;
 		}
 
-		super.draw();
-
-		const selected = {
-			x: (this.tile_selected - 1) % this.cols,
-			y: Math.floor((this.tile_selected - 1) / this.cols)
-		};
-		const y_pos = (selected.y - this.cam.y) * Canvas.hei;
 		const start_row = Math.floor(this.cam.y);
 		const end_row = Math.min(Math.ceil(this.cam.y + this.cam.rows), this.rows);
-		if(selected.y < start_row || selected.y > end_row) {
-			return;
-		}
-		const x_pos = (selected.x - this.cam.x) * Canvas.wid;
+		const start_col = Math.floor(this.cam.x);
+		const end_col = Math.min(Math.ceil(this.cam.x + this.cam.cols), this.cols);
 
-		this.ctx.strokeStyle = PaletteWindow.SELECTION;
-		this.ctx.strokeRect(x_pos, y_pos, Canvas.wid, Canvas.hei);
+		const padding = Math.max(0, Math.min(
+			PaletteWindow.PADDING,
+			Math.floor((Math.min(Canvas.wid, Canvas.hei) - 1) / 2)
+		));
+		const tile_width = Canvas.wid - padding * 2;
+		const tile_height = Canvas.hei - padding * 2;
+
+		for(let i = start_row; i < end_row; i++) {
+			const y_pos = (i - this.cam.y) * Canvas.hei;
+			for(let j = start_col; j < end_col; j++) {
+				const x_pos = (j - this.cam.x) * Canvas.wid;
+				const tile = this.map[i][j];
+
+				// Fill the padding ring around the selected tile with the selection color.
+				if(tile === this.tile_selected && padding > 0) {
+					this.ctx.fillStyle = PaletteWindow.SELECTION;
+					this.ctx.fillRect(x_pos, y_pos, Canvas.wid, padding);
+					this.ctx.fillRect(x_pos, y_pos + Canvas.hei - padding, Canvas.wid, padding);
+					this.ctx.fillRect(x_pos, y_pos + padding, padding, tile_height);
+					this.ctx.fillRect(x_pos + Canvas.wid - padding, y_pos + padding, padding, tile_height);
+				}
+
+				if(tile == null || tile == 0 || tile > Canvas.frames.length) {
+					continue;
+				}
+
+				this.ctx.drawImage(
+					Canvas.atlas,
+					Canvas.frames[tile-1].x, Canvas.frames[tile-1].y, Canvas.wid, Canvas.hei,
+					x_pos + padding, y_pos + padding, tile_width, tile_height
+				);
+			}
+		}
 	}
 
 	gen_selectormap(count) {
