@@ -1,7 +1,7 @@
 const viewport = document.getElementById("viewport");
 const palette = document.getElementById("palette");
 const tilemap_canvas = new Canvas(viewport.getContext("2d"));
-const palette_canvas = new PaletteWindow(palette.getContext("2d"), document.getElementById("sidebar"), document.querySelector("main"));
+const palette_canvas = new PaletteWindow(palette.getContext("2d"));
 
 let mouse = {down: false, grab: null}
 let erase = false
